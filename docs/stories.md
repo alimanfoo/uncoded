@@ -446,11 +446,14 @@ instructions writes a skill of its own, beside the uncoded skills.
 
 A file under a root cannot be used: a Python file that uncoded cannot decode or
 parse, often because an agent is part-way through editing it, or a Markdown file
-that is not UTF-8. `uncoded sync` warns about each such file, saying why, and
-carries on with the rest. It ends with a line saying how many files it skipped.
+that is not UTF-8. A file is also skipped when its path from the project
+directory passes through a directory whose name ends in `.yaml` or `.pyi`,
+regardless of case.
 
-A skipped file is missing from the index until it can be read and parsed again.
-An agent that cannot find a symbol it expected checks the warnings.
+`uncoded sync` warns about each unreadable or unparseable file and the outermost
+reserved directory along each skipped file's path. It warns once per path,
+carries on with the rest, and ends with a count of skipped paths. An agent that
+cannot find a symbol or heading it expected checks the warnings.
 
 `uncoded sync` and `uncoded check` still exit with status `0`. A half-edited
 file is normal during a task, and broken Python in a commit is caught by the

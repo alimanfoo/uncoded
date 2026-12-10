@@ -12,7 +12,7 @@ from uncoded.extract import (
     _extract_python_file,
     read_python_files,
 )
-from uncoded.read_helpers import SkippedFile
+from uncoded.read_helpers import SkippedPath
 
 
 def _names(*, symbols):
@@ -126,7 +126,7 @@ class TestReadAndExtract:
         assert any("bad.py" in p for p in rel_paths) is False
 
         assert skipped == [
-            SkippedFile(
+            SkippedPath(
                 path="src/mypackage/bad.py",
                 reason="SyntaxError at line 1: invalid syntax",
             )
@@ -144,7 +144,7 @@ class TestReadAndExtract:
 
         assert files == []
         assert skipped == [
-            SkippedFile(
+            SkippedPath(
                 path="src/bad's.py",
                 reason="SyntaxError: unknown encoding: unknown",
             )

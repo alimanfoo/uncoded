@@ -114,10 +114,11 @@ Builds or refreshes the index and the skills. Output lists files created,
 updated, or removed. Running it from a subdirectory writes the same files, in
 the project directory.
 
-Files that cannot be parsed or decoded are skipped with a warning, and the
-output ends with a line that says how many files were skipped. A skipped file
-does not change the exit status. Invalid configuration or roots, or a generated
-file that cannot be read, written or removed, cause exit status `1`.
+uncoded warns about files it cannot read or parse and directories skipped
+because their names end in `.yaml` or `.pyi`, regardless of case. The warnings
+end with a count of skipped paths. Skips do not change the exit status. Invalid
+configuration or roots, or a generated file that cannot be read, written or
+removed, cause exit status `1`.
 
 ## `check`
 

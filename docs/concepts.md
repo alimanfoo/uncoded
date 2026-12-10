@@ -125,19 +125,22 @@ code block. uncoded does not index setext headings, which are underlined.
 A **root** is a directory or file at the top of a part of a project that uncoded
 indexes. The `source-roots` and `doc-roots` settings list a project's roots.
 
+For both kinds of root, uncoded skips files whose project-relative paths pass
+through a directory whose name ends in `.yaml` or `.pyi`, regardless of case.
+
 Replaces: "root type", for whether a root is a source root or a doc root.
 
 ### Source root
 
 A **source root** is a directory listed in the `source-roots` setting. uncoded
-indexes the symbols in every Python file beneath it, at any depth.
+indexes the symbols in Python files beneath it, at any depth.
 
 ### Doc root
 
 A **doc root** is a directory or a Markdown file listed in the `doc-roots`
-setting. uncoded indexes the headings in that file, or in every Markdown file
-beneath that directory, at any depth. A Markdown file is a file whose name ends
-in `.md`. A single file can be a root because its headings form a tree of their
+setting. uncoded indexes the headings in that file, or in Markdown files beneath
+that directory, at any depth. A Markdown file is a file whose name ends in
+`.md`. A single file can be a root because its headings form a tree of their
 own.
 
 ### Namespace map

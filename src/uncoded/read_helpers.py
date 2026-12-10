@@ -1,16 +1,18 @@
-"""File-reading helpers, and the record of a file that could not be used."""
+"""File-reading helpers and the record of a path skipped during indexing."""
 
 import io
 import tokenize
 from dataclasses import dataclass
 from pathlib import Path
 
+_RESERVED_DIRECTORY_SUFFIXES = (".yaml", ".pyi")
+
 
 @dataclass(frozen=True)
-class SkippedFile:
-    """A file under a root that could not be read or parsed, and why.
+class SkippedPath:
+    """A file or directory skipped during indexing, and why.
 
-    ``path`` is the file's path relative to the project directory, with
+    ``path`` is relative to the project directory, with
     ``/`` separators on every platform.
     """
 
@@ -18,26 +20,48 @@ class SkippedFile:
     reason: str
 
 
+def _reserved_directory(*, relative_file: Path) -> Path | None:
+    return next(
+        (
+            parent
+            for parent in reversed(relative_file.parents)
+            if parent.name.lower().endswith(_RESERVED_DIRECTORY_SUFFIXES)
+        ),
+        None,
+    )
+
+
 def root_files(
     *, roots: list[Path], pattern: str, project_directory: Path
-) -> list[tuple[Path, str]]:
-    """List each matching file under ``roots`` with its project-relative path.
+) -> tuple[list[tuple[Path, str]], list[SkippedPath]]:
+    """List matching files and the outermost reserved directories they are in.
 
     A file root lists itself. A directory root lists files that match the
-    pattern. Files under overlapping roots are listed once, in path order. Each
-    relative path uses forward slashes on every platform.
+    pattern. Files and skips are each listed once, in project-relative path
+    order, with forward slashes on every platform.
     """
     project_directory = project_directory.resolve()
     paths: dict[str, Path] = {}
+    reserved_paths: set[str] = set()
     for root in roots:
         resolved_root = root.resolve()
         files = (
             [resolved_root] if resolved_root.is_file() else resolved_root.rglob(pattern)
         )
         for path in files:
-            rel_path = path.relative_to(project_directory).as_posix()
-            paths[rel_path] = path
-    return [(path, rel_path) for rel_path, path in sorted(paths.items())]
+            relative_file = path.relative_to(project_directory)
+            reserved = _reserved_directory(relative_file=relative_file)
+            if reserved is None:
+                paths[relative_file.as_posix()] = path
+            else:
+                reserved_paths.add(reserved.as_posix())
+    reason = (
+        f"its name ends in {' or '.join(_RESERVED_DIRECTORY_SUFFIXES)}, "
+        "which the index reserves"
+    )
+    return [(path, relative) for relative, path in sorted(paths.items())], [
+        SkippedPath(path=path, reason=reason) for path in sorted(reserved_paths)
+    ]
 
 
 def read_source_text(*, path: Path) -> str:

@@ -325,11 +325,11 @@ class TestBuildDocsIndex:
         self, *, tmp_path, monkeypatch
     ):
         monkeypatch.setattr(docs_map, "_MAP_BUDGET", 500)
-        files = {f"weird.yaml/ref-{'x' * 76}-{index:02}.md": "" for index in range(4)}
+        files = {f"~weird/ref-{'x' * 76}-{index:02}.md": "" for index in range(4)}
         project_map, maps = _build_index(tmp_path=tmp_path, files=files)
-        escaped = "~" + sha256(b"weird.yaml").hexdigest()
+        escaped = "~" + sha256(b"~weird").hexdigest()
         assert yaml.safe_load(project_map) == {
-            "weird.yaml/": f"4 files, map .uncoded/docs/{escaped}.yaml"
+            "~weird/": f"4 files, map .uncoded/docs/{escaped}.yaml"
         }
         assert Path(f"{escaped}.yaml") in maps
 
@@ -337,13 +337,11 @@ class TestBuildDocsIndex:
         self, *, tmp_path, monkeypatch
     ):
         monkeypatch.setattr(docs_map, "_MAP_BUDGET", 500)
-        files = {
-            f"weird.yaml/topic/ref-{'x' * 76}-{index:02}.md": "" for index in range(4)
-        }
+        files = {f"~weird/topic/ref-{'x' * 76}-{index:02}.md": "" for index in range(4)}
         project_map, maps = _build_index(tmp_path=tmp_path, files=files)
-        escaped = "~" + sha256(b"weird.yaml").hexdigest()
+        escaped = "~" + sha256(b"~weird").hexdigest()
         folded = {"topic/": f"4 files, map .uncoded/docs/{escaped}/topic.yaml"}
-        assert yaml.safe_load(project_map) == {"weird.yaml/": folded}
+        assert yaml.safe_load(project_map) == {"~weird/": folded}
         assert yaml.safe_load(maps[Path(f"{escaped}.yaml")]) == folded
         assert Path(f"{escaped}/topic.yaml") in maps
 
@@ -352,10 +350,10 @@ class TestBuildDocsIndex:
     ):
         monkeypatch.setattr(docs_map, "_MAP_BUDGET", 460)
         files = {f"z/long-{'x' * 60}-{index}.md": "" for index in range(2)}
-        files["a.yaml/t.md"] = ""
+        files["~alpha/t.md"] = ""
         project_map, _maps = _build_index(tmp_path=tmp_path, files=files)
         assert yaml.safe_load(project_map) == {
-            "a.yaml/": {"t.md": None},
+            "~alpha/": {"t.md": None},
             "z/": "2 files",
         }
 
