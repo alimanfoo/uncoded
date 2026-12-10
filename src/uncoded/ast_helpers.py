@@ -71,6 +71,7 @@ def class_symbols(*, node: ast.ClassDef) -> Iterator[tuple[str, MemberNode]]:
             name = _assign_target_name(node=child)
             if name:
                 yield name, child
-        elif isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            if property_kind(node=child) not in ("setter", "deleter"):
-                yield child.name, child
+        elif isinstance(
+            child, (ast.FunctionDef, ast.AsyncFunctionDef)
+        ) and property_kind(node=child) not in ("setter", "deleter"):
+            yield child.name, child
