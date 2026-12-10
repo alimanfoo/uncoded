@@ -1,23 +1,25 @@
 import textwrap
+from pathlib import Path
 
 import yaml
 
-from uncoded.code_map import (
-    _CODE_MAP_HEADER,
-    build_code_map,
-    render_code_map,
-)
+from uncoded.code_map import _CODE_MAP_HEADER, build_code_maps
 from uncoded.extract import _extract_python_file
 
 
-def _map(*, sources):
-    """Build the code map of the Python files that map rel_path to source."""
-    return build_code_map(
+def _maps(*, sources):
+    """Build code maps from project-relative paths and Python source."""
+    return build_code_maps(
         python_files=[
             _extract_python_file(source=textwrap.dedent(source), rel_path=rel_path)
             for rel_path, source in sources.items()
         ]
     )
+
+
+def _map(*, sources):
+    project, _ = _maps(sources=sources)
+    return yaml.safe_load(project)
 
 
 class TestBuildCodeMap:
@@ -136,44 +138,60 @@ class TestBuildCodeMap:
         }
 
 
-class TestRenderCodeMap:
-    def test_roundtrips_through_yaml(self):
-        mapping = _map(
-            sources={"src/pkg/core.py": "class Engine:\n    def run(self): ...\n"}
-        )
-        output = render_code_map(mapping=mapping)
-
-        assert yaml.safe_load(output) == mapping
-
+class TestCodeMapOutput:
     def test_preserves_insertion_order(self):
-        mapping = _map(
+        project, _ = _maps(
             sources={
                 "src/pkg/zebra.py": "def z_func(): ...\n",
                 "src/pkg/alpha.py": "def a_func(): ...\n",
             }
         )
-        output = render_code_map(mapping=mapping)
-
-        assert output.index("zebra.py") < output.index("alpha.py")
+        assert project.index("zebra.py") < project.index("alpha.py")
 
     def test_function_renders_without_null(self):
-        output = render_code_map(
-            mapping=_map(sources={"src/pkg/utils.py": "def compute(): ...\n"})
+        project, _ = _maps(sources={"src/pkg/utils.py": "def compute(): ...\n"})
+
+        assert "compute:\n" in project
+
+    def test_project_and_directory_maps_share_the_zoom_header(self):
+        project, directories = _maps(
+            sources={"src/pkg/utils.py": "def compute(): ...\n"}
+        )
+        for output in (project, *directories.values()):
+            assert output.startswith(_CODE_MAP_HEADER)
+            assert ".uncoded/code/<project-relative-directory>.yaml" in output
+            assert "the file's stub under .uncoded/code/" in output
+
+    def test_directory_maps_use_keys_relative_to_each_directory(self):
+        _, directories = _maps(sources={"src/pkg/core.py": "def start(): ...\n"})
+
+        assert directories.keys() == {Path("src.yaml"), Path("src/pkg.yaml")}
+        assert yaml.safe_load(directories[Path("src.yaml")]) == {
+            "pkg/": {"core.py": {"start": None}}
+        }
+        assert yaml.safe_load(directories[Path("src/pkg.yaml")]) == {
+            "core.py": {"start": None}
+        }
+
+    def test_folds_class_members_into_a_symbol_count(self):
+        methods = "".join(
+            f"    def method_with_a_long_name_{i}(self): ...\n" for i in range(1_000)
+        )
+        result = _map(
+            sources={"engine.py": f"class Engine:\n{methods}\ndef start(): ...\n"}
         )
 
-        assert "compute:" in output
-        assert "null" not in output
+        assert result == {"engine.py": {"Engine": "1000 symbols", "start": None}}
 
-    def test_header_appears_at_top(self):
-        output = render_code_map(
-            mapping=_map(sources={"src/pkg/utils.py": "def compute(): ...\n"})
+    def test_folds_a_whole_file_and_counts_members(self):
+        functions = "".join(
+            f"def function_with_a_long_name_{i}(): ...\n" for i in range(1_000)
         )
-        assert output.startswith(_CODE_MAP_HEADER)
-        # Header must precede any non-comment YAML content.
-        assert output.index(_CODE_MAP_HEADER) < output.index("src/")
+        result = _map(
+            sources={
+                "engine.py": f"class Engine:\n    def run(self): ...\n{functions}",
+                "simple.py": "def start(): ...\n",
+            }
+        )
 
-    def test_header_mentions_stub_pointer(self):
-        # The header's job is partly to tell a cold-start agent where to find
-        # signatures and types. Lock in that pointer.
-        output = render_code_map(mapping=build_code_map(python_files=[]))
-        assert ".uncoded/code/" in output
+        assert result == {"engine.py": "1002 symbols", "simple.py": {"start": None}}

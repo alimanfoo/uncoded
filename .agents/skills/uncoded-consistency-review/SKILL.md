@@ -31,8 +31,9 @@ navigation rules.
 
 ## Orientation
 
-Read `.uncoded/code.yaml` in full. Use its package structure and symbol names to
-map the codebase's main concepts and vocabulary.
+Read `.uncoded/code.yaml` and follow folds into directory maps and stubs as your
+context allows. Use the package structure and symbol names to understand the
+codebase's main concepts and vocabulary.
 
 ## Vocabulary sweep
 

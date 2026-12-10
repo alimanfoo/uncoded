@@ -180,8 +180,8 @@ class body. Deeper paths and empty segments are unsupported.
 
 The `--in` path is relative to the current directory, not the configuration
 file. It must be inside the project directory, once symbolic links are resolved.
-Run `body` from the project directory, so that the code map's paths can be
-passed to `--in` unchanged.
+Run `body` from the project directory to pass the project-relative file path to
+`--in`.
 
 ## `refs`
 

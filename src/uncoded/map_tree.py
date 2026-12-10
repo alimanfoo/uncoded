@@ -39,7 +39,7 @@ def _dump(*, mapping: dict) -> str:
     )
 
 
-def render_yaml_tree(*, header: str, mapping: dict) -> str:
+def _render_yaml_tree(*, header: str, mapping: dict) -> str:
     """Render a nested dict as YAML without line wrapping."""
     return header + "\n" + _dump(mapping=mapping)
 
@@ -187,13 +187,13 @@ def _counted_map(*, entries: dict, header: str) -> str:
     direct_files = len(entries) - len(children)
     files = _count(count=direct_files, singular="file", plural="files")
     if direct_files:
-        content = render_yaml_tree(header=header, mapping={"./": files} | children)
+        content = _render_yaml_tree(header=header, mapping={"./": files} | children)
         if len(content.encode("utf-8")) <= _MAP_BUDGET:
             return content
     directories = _count(
         count=len(children), singular="subdirectory", plural="subdirectories"
     )
-    return render_yaml_tree(header=header, mapping={"./": f"{files}, {directories}"})
+    return _render_yaml_tree(header=header, mapping={"./": f"{files}, {directories}"})
 
 
 def _bounded_map(*, tree: dict, header: str, noun: str, key_sizes: _KeySizes) -> str:
@@ -209,11 +209,11 @@ def _bounded_map(*, tree: dict, header: str, noun: str, key_sizes: _KeySizes) ->
     )
     size = len(header.encode("utf-8")) + 1 + body_bytes
     if size <= _MAP_BUDGET:
-        return render_yaml_tree(header=header, mapping=entries)
+        return _render_yaml_tree(header=header, mapping=entries)
     for path in _fold_order(folds=folds):
         size += _fold_entry(path=path, fold=folds[path], noun=noun, key_sizes=key_sizes)
         if size <= _MAP_BUDGET:
-            return render_yaml_tree(header=header, mapping=entries)
+            return _render_yaml_tree(header=header, mapping=entries)
     return _counted_map(entries=entries, header=header)
 
 

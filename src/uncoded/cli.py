@@ -8,7 +8,7 @@ from typing import cast
 
 from uncoded import __version__
 from uncoded.body import resolve_definition
-from uncoded.code_map import build_code_map, render_code_map
+from uncoded.code_map import build_code_maps
 from uncoded.config import (
     Config,
     ConfigError,
@@ -27,7 +27,13 @@ from uncoded.refs import TyError, find_refs
 from uncoded.resolver import NamePath, SymbolNotFoundError, UnsupportedNamePathError
 from uncoded.skill import SKILL_DIRECTORIES, agent_instructions, sync_skills
 from uncoded.stubs import render_stubs
-from uncoded.sync import FileSyncError, sync_directory, sync_file, sync_generated_file
+from uncoded.sync import (
+    FileContent,
+    FileSyncError,
+    sync_directory,
+    sync_file,
+    sync_generated_file,
+)
 
 
 def _warn_skipped(*, skipped: dict[str, str]) -> None:
@@ -51,34 +57,35 @@ def _warn_skipped(*, skipped: dict[str, str]) -> None:
 def _sync_code_index(
     *, source_roots: list[Path], project_directory: Path, check: bool
 ) -> tuple[int, dict[str, str]]:
-    """Build or remove the code index: the code map and the stubs.
+    """Build or remove the code maps and stubs.
 
-    Reads the Python files under the resolved ``source_roots``, writes the
-    code map, or removes it when there are no source roots, and writes
-    their stubs, removing orphan files from the stubs directory. Returns the
-    change count and the paths skipped during indexing.
+    Returns the change count and the paths skipped during indexing.
     """
     python_files, skipped = read_python_files(
         source_roots=source_roots, project_directory=project_directory
     )
-    code_map_path = Path(".uncoded/code.yaml")
-    code_map_content = (
-        render_code_map(mapping=build_code_map(python_files=python_files))
-        if source_roots
-        else None
+    project_map, directory_maps = (
+        build_code_maps(python_files=python_files) if source_roots else (None, {})
     )
     changes = sync_generated_file(
-        path=code_map_path,
-        content=code_map_content,
+        path=Path(".uncoded/code.yaml"),
+        content=project_map,
         project_directory=project_directory,
         check=check,
+        newline="\n",
     )
     changes += sync_directory(
         path=Path(".uncoded/code"),
-        files=render_stubs(python_files=python_files),
+        files={
+            name: FileContent(text=text, newline="\n")
+            for name, text in directory_maps.items()
+        }
+        | {
+            name: FileContent(text=text, newline=None)
+            for name, text in render_stubs(python_files=python_files).items()
+        },
         project_directory=project_directory,
         check=check,
-        newline=None,
     )
     return changes, skipped
 
@@ -99,10 +106,12 @@ def _sync_documentation_index(
     )
     changes += sync_directory(
         path=DOCS_MAP_DIRECTORY,
-        files=directory_maps,
+        files={
+            name: FileContent(text=text, newline="\n")
+            for name, text in directory_maps.items()
+        },
         project_directory=project_directory,
         check=check,
-        newline="\n",
     )
     return changes, skipped
 
@@ -114,7 +123,7 @@ def _sync(*, config: Config, check: bool = False) -> int:
     ``config.project_directory``, so running from a subdirectory of the project
     writes the same files as running from the project directory.
 
-    The source roots drive the code index (code.yaml, stubs), and the doc
+    The source roots drive the code index (code maps and stubs), and the doc
     roots drive the documentation index (docs maps). Each part is independent:
     with no source roots, the code index's files are removed, and with no doc
     roots, the documentation index's files are removed. Every root is checked

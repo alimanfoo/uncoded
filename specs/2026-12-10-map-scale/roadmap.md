@@ -114,15 +114,17 @@ The code skill still says to read `code.yaml` in full.
 **Delivers.** `code_map.py` passes its tree to `map_tree`'s builder with the
 code header and the noun `symbol`. `cli._sync_code_index` writes `code.yaml`
 with LF line endings and passes the directory maps and the stubs, merged, to
-`sync_directory` on `.uncoded/code/`. The code skill gains the zoom step, "a
-missing map or stub means sync", and the dispatch rule's exception for a name
-the agent can't place. The consistency review's orientation becomes "follow the
-folds". The stories ("Why uncoded exists", "The agent starts a session", "The
-agent answers a question about the code", the story that looks a rejected name
-up, "The agent runs the consistency review", and the asymmetry sentence), the
-code map and code index entries in `docs/concepts.md`, `AGENTS.md`'s Approach,
-`docs/agent-workflow.md`, the README, `docs/index.md`, `docs/getting-started.md`
-and the changelog follow. See the design's "The agent's workflow".
+`sync_directory` on `.uncoded/code/`. The writer takes the newline policy with
+each file, so directory maps use LF and stubs keep platform line endings in one
+cleanup pass. The code skill gains the zoom step, "a missing map or stub means
+sync", and the dispatch rule's exception for a name the agent can't place. The
+consistency review's orientation becomes "follow the folds". The stories ("Why
+uncoded exists", "The agent starts a session", "The agent answers a question
+about the code", the story that looks a rejected name up, "The agent runs the
+consistency review", and the asymmetry sentence), the code map and code index
+entries in `docs/concepts.md`, `AGENTS.md`'s Approach, `docs/agent-workflow.md`,
+the README, `docs/index.md`, `docs/getting-started.md` and the changelog follow.
+See the design's "The agent's workflow".
 
 **Done when.** The suite passes, with tests for a class folding to `N symbols`,
 a file folding whole, and a large generated project whose maps all fit and whose

@@ -13,16 +13,15 @@ understanding of the code.
 ## Approach
 
 A static, pre-computed index gives agents a top-down view of a codebase. The
-agent loads the index at the start of a task. It sees the full vocabulary of the
-code and navigates directly to what it needs, without guessing or grepping.
+agent loads the project maps at the start of a task. It sees the structure and
+vocabulary of the code and follows relevant folds to learn more.
 
 The index files, generated from the roots:
 
-1. **Code map** (`.uncoded/code.yaml`). A hierarchical YAML file listing all
-   symbols, beneath the directories and files that hold them: classes (with
-   their methods, properties and assignments), functions, `type` statements and
-   assignments. It covers both source and tests. The agent loads it into context
-   before any task begins. The map gives the agent a world view.
+1. **Code maps** (`.uncoded/code.yaml` and `.uncoded/code/`). The project's map
+   shows directories, files and their symbols under the source roots, within a
+   size budget. Agents follow a folded directory to its map and a folded file or
+   class to the file's stub.
 
 2. **Stub files** (`.uncoded/code/`). One `.pyi` for each Python file that has
    symbols. It includes imports, signatures (parameter names, types, return
