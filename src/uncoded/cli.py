@@ -18,7 +18,7 @@ from uncoded.config import (
     render_conventional_config,
     validate_root,
 )
-from uncoded.docs_map import build_docs_index
+from uncoded.docs_map import DOCS_MAP_DIRECTORY, build_docs_index
 from uncoded.extract import read_python_files
 from uncoded.markers import GENERATED_MARKER
 from uncoded.namespace_map import build_namespace_map, render_namespace_map
@@ -97,7 +97,7 @@ def _sync_documentation_index(
         newline="\n",
     )
     changes += sync_directory(
-        path=Path(".uncoded/docs"),
+        path=DOCS_MAP_DIRECTORY,
         files=directory_maps,
         project_directory=project_directory,
         check=check,

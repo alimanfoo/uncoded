@@ -155,12 +155,14 @@ no symbols is left out.
 A **docs map** is a YAML file that shows the indexed Markdown files beneath a
 directory. Keys give paths relative to that directory. Each file shows its
 headings nested by level when they fit, and a directory shown with a file count
-is **folded**. Read a folded directory's own map to zoom in.
+is **folded**. Read a folded directory's own map to zoom in. If its map path
+uses an escaped component, the fold gives the path.
 
 Maps are at most 24,000 bytes. A map leaves out headings before folding
-directories. If even folds leave too little space, the map uses `./` to count
-files directly in the directory and can leave out its subdirectories. The header
-states which details were omitted.
+directories. If the file listing is still too large, `./` counts files directly
+in the directory. If the folded subdirectories also exceed the budget, `./`
+counts both the files and the subdirectories directly in the directory. The
+header tells the agent to list the directory to find those entries.
 
 The project map lives at `.uncoded/docs.yaml`. Each directory on the path from
 the project directory to an indexed Markdown file has a map under

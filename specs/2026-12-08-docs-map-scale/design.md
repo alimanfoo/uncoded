@@ -53,7 +53,8 @@ name in the map tree. To keep both maps, a directory component starting with
 `~`, ending in `.yaml` regardless of case, or exceeding 250 UTF-8 bytes is
 encoded as `~` followed by the lowercase SHA-256 hex digest of its UTF-8 bytes.
 The last component then takes the `.yaml` suffix. The length rule leaves room
-for that suffix on filesystems with a 255-byte component limit.
+for that suffix on filesystems with a 255-byte component limit. A fold includes
+the project-relative path to its map whenever a component is escaped.
 
 **The budget.** Each map is at most 24,000 bytes. On the motivating collection,
 OpenAI's `o200k_base` tokenizer measured 3.1 to 4.1 bytes per token, putting a
@@ -74,7 +75,8 @@ without headings is not taken for a file that has none:
 #
 # Directory keys end with "/".
 # Headings are left out. Read the Markdown files to see them.
-# A directory with a file count is folded. Read its map under .uncoded/docs/.
+# A directory with a file count is folded. Use its map path if shown,
+# or find the map under .uncoded/docs/.
 
 big-plan/:
   AGENTS.md:
@@ -83,6 +85,9 @@ small-project/:
   AGENTS.md:
   log/:
     2026-11-02-1203.md:
+weird.yaml/:
+  12 files, map
+  .uncoded/docs/~a2394e178bdae62bb6e3e852623fc9291225cceb9941f362b33e270fc4362c0d.yaml
 ```
 
 ### The agent's workflow
@@ -91,9 +96,9 @@ The doc navigation skill tells the agent to do this:
 
 1. **At session start**, run `uv run uncoded sync`, then read
    `.uncoded/docs.yaml`.
-2. **To narrow down**, read the map of a folded directory that looks relevant,
-   at `.uncoded/docs/<its path>.yaml`, and repeat while it folds something
-   relevant.
+2. **To narrow down**, use the map path in a relevant fold when given, or read
+   `.uncoded/docs/<its path>.yaml`. Repeat while the map folds something
+   relevant. List or search a directory when its map counts entries under `./`.
 3. **With the files found**, read them, or grep within them, as today. To find
    what a map can't show, such as everything that mentions a name, grep the docs
    across the whole collection.
@@ -126,18 +131,21 @@ The map of a directory takes the first rung that fits the budget:
    2026-01/: 12 files
    ```
 
-4. If the folded immediate subdirectories still exceed the budget, keep the
-   direct-file count when there are direct files and keep the longest prefix of
-   the sorted subdirectories that fits. The header gives the number of omitted
-   subdirectories and tells the agent to list the directory. Those
-   subdirectories still have maps, which the agent can look up by path.
+4. If the `./` file count and the folded immediate subdirectories still exceed
+   the budget, put both counts directly under `./`. The header tells the agent
+   to list the directory itself. The counts cover files and subdirectories
+   directly in the directory.
 
-The fold order is computed from the eligible leaves and promoted parents.
-Reduced maps render without wrapping the fold counts, so each fold is at most
-the size of what it replaced. This lets the builder find the first fitting
-prefix of the fold order by binary search. The builder skips that search when
-the completely folded directory is oversize. It also skips rendering a complete
-map when a lower bound computed from its keys exceeds the budget.
+   ```yaml
+   ./: 3000 files, 1200 subdirectories
+   ```
+
+The fold order is computed from eligible leaves and promoted parents. Reduced
+maps render without line wrapping. A count-only fold cannot increase the size,
+but adding an escaped map path can. The builder starts a new span at every
+path-bearing fold. It uses binary search within a fitting span to find the first
+fold prefix that fits. It also skips rendering a complete map when a lower bound
+computed from its keys exceeds the budget.
 
 ### Components
 
