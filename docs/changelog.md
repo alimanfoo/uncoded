@@ -25,9 +25,14 @@ includes it. Each entry links the pull request that made the change.
 - Both indexes skip files beneath directories whose names end in `.yaml` or
   `.pyi`, regardless of case. Warnings name the outermost reserved directory and
   count each skipped path once. Directory docs maps use the project-relative
-  directory path with `.yaml` appended, and folds show file counts only. If the
-  resulting filename exceeds the file system's limit, `sync` reports the error
-  with the map path. ([#455](https://github.com/alimanfoo/uncoded/pull/455))
+  directory path with `.yaml` appended, and directory folds show only file
+  counts. If the resulting filename exceeds the file system's limit, `sync`
+  reports the error with the map path.
+  ([#455](https://github.com/alimanfoo/uncoded/pull/455))
+- Docs maps fold one heading, file or directory at a time until they fit. Each
+  fold shows a count. Read the Markdown file for a folded heading or file and
+  the directory's map for a folded directory.
+  ([#457](https://github.com/alimanfoo/uncoded/pull/457))
 
 ## [7.0.0](https://github.com/alimanfoo/uncoded/releases/tag/v7.0.0) — 2026-12-10
 

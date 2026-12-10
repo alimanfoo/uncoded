@@ -2,42 +2,26 @@
 
 from __future__ import annotations
 
-from bisect import bisect_left
-from dataclasses import dataclass
-from functools import cached_property
-from heapq import heapify, heappop, heappush
 from pathlib import Path
-from sys import maxsize
-from typing import TYPE_CHECKING
 
 from markdown_it import MarkdownIt
 
+from uncoded.map_tree import build_maps, nest_by_path
 from uncoded.markers import GENERATED_MARKER
 from uncoded.read_helpers import failure_reason, root_files
-from uncoded.yaml_tree import nest_by_path, render_yaml_tree
 
-if TYPE_CHECKING:
-    from collections.abc import Iterator
-
-_MAP_BUDGET = 24_000
 DOCS_MAP_DIRECTORY = Path(".uncoded/docs")
 _MAP_HEADER = f"""\
 # Docs map for agent orientation. Keys are relative to this map's directory.
 # {GENERATED_MARKER}
 #
-# Directory keys end with "/".
-"""
-_HEADINGS_HEADER = """\
+# Directory keys end with "/". A key with a count is folded: open the
+# directory's map under .uncoded/docs/ at its project-relative path with
+# .yaml appended, or read the Markdown file for a folded file or heading.
+# ./ counts entries directly in this directory. List the directory to find them.
+#
 # A " (N)" suffix marks the Nth heading with the same text under one
 # parent. Read the parent's section to find it.
-"""
-_FILES_HEADER = """\
-# Headings are left out. Read the Markdown files to see them.
-# A directory with a file count is folded. Its map is under .uncoded/docs/
-# at the directory's project-relative path with .yaml appended.
-"""
-_DIRECT_FILES_HEADER = """\
-# ./ counts entries directly in this directory. List the directory to find them.
 """
 
 
@@ -114,182 +98,6 @@ def _file_headings(*, text: str) -> dict | None:
     return _collapse_empty(mapping=file_dict)
 
 
-@dataclass(kw_only=True)
-class _Directory:
-    path: str
-    entries: dict
-    children: dict[str, _Directory]
-    file_count: int
-    minimum_body_bytes: int
-
-    @property
-    def direct_files(self) -> int:
-        return len(self.entries) - len(self.children)
-
-    @cached_property
-    def fold_value(self) -> str:
-        return _count(count=self.file_count, singular="file", plural="files")
-
-
-def _minimum_heading_bytes(*, headings: dict | None) -> int:
-    return sum(
-        len(title) + 2 + _minimum_heading_bytes(headings=children)
-        for title, children in (headings or {}).items()
-    )
-
-
-def _directory(*, path: str, entries: dict) -> _Directory:
-    children = {
-        key: _directory(path=f"{path}{key}", entries=value)
-        for key, value in entries.items()
-        if key.endswith("/")
-    }
-    return _Directory(
-        path=path,
-        entries=entries,
-        children=children,
-        file_count=len(entries)
-        - len(children)
-        + sum(child.file_count for child in children.values()),
-        # Each key uses at least one byte per character, a colon and a newline.
-        minimum_body_bytes=sum(
-            len(key)
-            + 2
-            + (
-                children[key].minimum_body_bytes
-                if key in children
-                else _minimum_heading_bytes(headings=value)
-            )
-            for key, value in entries.items()
-        ),
-    )
-
-
-def _directories(*, directory: _Directory) -> Iterator[_Directory]:
-    yield directory
-    for child in directory.children.values():
-        yield from _directories(directory=child)
-
-
-def _fold_order(*, directory: _Directory) -> Iterator[_Directory]:
-    descendants = {
-        child.path: child
-        for branch in directory.children.values()
-        for child in _directories(directory=branch)
-    }
-    unfolded_children = {
-        path: len(child.children) for path, child in descendants.items()
-    }
-    ordered_paths = sorted(
-        descendants,
-        key=lambda path: (descendants[path].direct_files, path),
-        reverse=True,
-    )
-    ranks = {path: rank for rank, path in enumerate(ordered_paths)}
-    eligible = [ranks[path] for path, count in unfolded_children.items() if not count]
-    heapify(eligible)
-    while eligible:
-        path = ordered_paths[heappop(eligible)]
-        yield descendants[path]
-        parent_path, slash, _name = path[:-1].rpartition("/")
-        parent = parent_path + slash
-        if parent in descendants:
-            unfolded_children[parent] -= 1
-            if not unfolded_children[parent]:
-                heappush(eligible, ranks[parent])
-
-
-def _count(*, count: int, singular: str, plural: str) -> str:
-    return f"{count} {singular if count == 1 else plural}"
-
-
-def _without_headings(*, directory: _Directory, folded: set[str]) -> dict:
-    entries: dict = {}
-    for key in directory.entries:
-        child = directory.children.get(key)
-        if child is None:
-            entries[key] = None
-        elif child.path in folded:
-            entries[key] = child.fold_value
-        else:
-            entries[key] = _without_headings(directory=child, folded=folded)
-    return entries
-
-
-def _render_reduced(*, entries: dict, extra_header: str = "") -> str:
-    # Without line wrapping, a fold that adds only a count cannot grow the map.
-    return render_yaml_tree(
-        header=_MAP_HEADER + _FILES_HEADER + extra_header,
-        mapping=entries,
-        width=maxsize,
-    )
-
-
-def _fits(*, content: str) -> bool:
-    return len(content.encode("utf-8")) <= _MAP_BUDGET
-
-
-def _first_fitting_fold(*, directory: _Directory, all_folded: str) -> str | None:
-    if not _fits(content=all_folded):
-        return None
-
-    order = list(_fold_order(directory=directory))
-
-    def render_prefix(*, count: int) -> str:
-        return _render_reduced(
-            entries=_without_headings(
-                directory=directory, folded={child.path for child in order[:count]}
-            )
-        )
-
-    prefixes = range(1, len(order))
-    first = bisect_left(
-        prefixes,
-        True,
-        key=lambda count: _fits(content=render_prefix(count=count)),
-    )
-    return render_prefix(count=prefixes[first]) if first < len(prefixes) else all_folded
-
-
-def _counted_map(*, direct_files: int, children: dict[str, str]) -> str:
-    file_count = _count(count=direct_files, singular="file", plural="files")
-    direct = {"./": file_count} if direct_files else {}
-    direct_header = _DIRECT_FILES_HEADER if direct else ""
-    content = _render_reduced(entries=direct | children, extra_header=direct_header)
-    if _fits(content=content):
-        return content
-    subdirectory_count = _count(
-        count=len(children), singular="subdirectory", plural="subdirectories"
-    )
-    return _render_reduced(
-        entries={"./": f"{file_count}, {subdirectory_count}"},
-        extra_header=_DIRECT_FILES_HEADER,
-    )
-
-
-def _bounded_map(*, directory: _Directory) -> str:
-    header = _MAP_HEADER + _HEADINGS_HEADER
-    if len(header.encode("utf-8")) + directory.minimum_body_bytes <= _MAP_BUDGET:
-        content = render_yaml_tree(header=header, mapping=directory.entries)
-        if _fits(content=content):
-            return content
-    content = _render_reduced(
-        entries=_without_headings(directory=directory, folded=set())
-    )
-    if _fits(content=content):
-        return content
-    folded_children = {
-        key: child.fold_value for key, child in directory.children.items()
-    }
-    all_folded = _render_reduced(
-        entries=dict.fromkeys(directory.entries) | folded_children
-    )
-    first_folded = _first_fitting_fold(directory=directory, all_folded=all_folded)
-    if first_folded is not None:
-        return first_folded
-    return _counted_map(direct_files=directory.direct_files, children=folded_children)
-
-
 def build_docs_index(
     *, doc_roots: list[Path], project_directory: Path
 ) -> tuple[str | None, dict[Path, str], dict[str, str]]:
@@ -299,10 +107,7 @@ def build_docs_index(
     files, skipped = _read_doc_files(
         doc_roots=doc_roots, project_directory=project_directory
     )
-    root = _directory(path="", entries=nest_by_path(entries=files.items()))
-    maps = {
-        Path(directory.path[:-1] + ".yaml"): _bounded_map(directory=directory)
-        for child in root.children.values()
-        for directory in _directories(directory=child)
-    }
-    return _bounded_map(directory=root), maps, skipped
+    project_map, maps = build_maps(
+        tree=nest_by_path(entries=files.items()), header=_MAP_HEADER, noun="heading"
+    )
+    return project_map, maps, skipped

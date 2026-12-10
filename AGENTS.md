@@ -30,9 +30,9 @@ The index files, generated from the roots:
 
 3. **Docs maps** (`.uncoded/docs.yaml` and `.uncoded/docs/`). The project's map
    shows Markdown files and their `#`-prefixed headings under the doc roots,
-   within a size budget. When a directory is folded into a file count, agents
-   read its own map to zoom in. Agents read and search Markdown files directly.
-   uncoded generates the maps when `doc-roots` names a root.
+   within a size budget. Agents follow a folded directory to its map and a
+   folded file or heading to the Markdown file. uncoded generates the maps when
+   `doc-roots` names a root.
 
 Alongside the index, uncoded ships `uncoded body` to read a symbol's definition
 and `uncoded refs` to find all references.

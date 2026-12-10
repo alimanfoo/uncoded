@@ -91,7 +91,7 @@ map:
 2. Fold levels, in order: the deepest nesting inside files, then each shallower
    level up to the files themselves, then directories as one last level.
 3. At each level, repeat:
-     candidates = nodes at this level whose children are all leaves
+     candidates = nodes at this level with children that are all leaves
                   (a folded node counts as a leaf)
      fold the candidate with the most children; ties go to the later key path
      update the running total
@@ -109,17 +109,15 @@ map:
   directory becomes a candidate once all its subdirectories are folded. This is
   today's bottom-up docs rule, except that it counts every entry showing under a
   directory, files and folded subdirectories alike, not only its files.
-- **The count** is the number of children showing directly under a node, which
-  is roughly the number of lines its fold removes. One measure serves every node
-  in both maps.
-- **The running total** is the sum of each line as it renders: the key rendered
-  alone through the same YAML dumper, with or without its count, plus two spaces
-  per depth in this map on each line it renders to. A key over 128 characters
-  renders to two lines, `? key` and `:`. A fold replaces the node's lines with
-  its own line carrying the count. The total matches the rendered map to the
-  byte on uncoded's maps. It overestimates only where PyYAML writes a key over
-  128 characters with children as an explicit `? key`, so a map that the total
-  says fits does fit.
+- **Priority** uses the number of children showing directly under a node, which
+  is roughly the number of lines its fold removes.
+- **The running total** measures each key as it renders alone through the same
+  YAML dumper. It adds two spaces per depth for each nonempty key line and
+  accounts for any count. A long key with a value on a separate `:` line is an
+  explicit YAML key. When its value is an expanded mapping, PyYAML puts the
+  first child beside that colon, replacing the newline and the child's indent
+  with a space. The total accounts for those saved bytes. A fold replaces the
+  entry and its visible children with the entry carrying the count.
 - **Ties** go to the later key path: the sequence of keys from the map's
   directory down to the node, compared key by key. A class or heading is ordered
   by its file's path, then its keys within the file.
@@ -146,10 +144,10 @@ read_helpers.root_files: skips paths with a .yaml or .pyi directory, reports the
 
 - **`map_tree`** (foundation) replaces `yaml_tree.py`. It nests file entries by
   path, applies the fold rule, and renders every map. It takes the tree, the
-  header and the noun for folds inside files (`symbols` or `headings`). It
-  returns the project's map and the directory maps, keyed by path relative to
-  the output directory. It tells files from directories by the trailing `/` on
-  directory keys, so it needs no other parameter.
+  header and the noun for folds inside files (`symbol` or `heading`). It returns
+  the project's map and the directory maps, keyed by path relative to the output
+  directory. It tells files from directories by the trailing `/` on directory
+  keys, so it needs no other parameter.
 - **`code_map.py`** (middle) is `namespace_map.py` renamed. It keeps
   `_file_entry` and calls `map_tree`.
 - **`docs_map.py`** (middle) keeps file reading and heading extraction, and
@@ -247,12 +245,12 @@ more directories than that.
 - **Path escaping goes.** `_map_stem`, `has_escaped_path`, map paths written
   into folds, and the ledger entry for `_map_stem` are removed. A `.yaml` or
   `.pyi` directory is skipped with a warning instead, under a new ledger entry
-  for `root_files`. Gains: the map of `D/` is always `D.yaml`, the skills lose a
-  clause, and the only folds that could grow a map are gone. It costs a project
-  with such a directory those files until it is renamed. A directory name over
-  250 bytes, which `_map_stem` hashed, now makes `sync` stop with a one-line
-  error naming the map on a file system with a 255-byte filename limit. The
-  ordinary error handling for a generated file covers this.
+  for `root_files`. The map of `D/` is always `D.yaml`, and the skills give that
+  one path rule. A project with such a directory loses those files from the
+  index until the directory is renamed. A directory name over 250 bytes, which
+  `_map_stem` hashed, now makes `sync` stop with a one-line error naming the map
+  on a file system with a 255-byte filename limit. The ordinary error handling
+  for a generated file covers this.
 - **The binary search goes.** `_first_fitting_fold` and its splitting into spans
   are replaced by a single walk with a running total. Gains: the rule no longer
   needs folding to only ever shrink a map.

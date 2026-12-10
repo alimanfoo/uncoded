@@ -42,11 +42,12 @@ directly. Free text and patterns still belong in a text search.
 ## Read documentation
 
 The project's docs map includes every indexed file and heading when they fit in
-its byte budget. A large map can omit headings and fold directories into file
-counts. For a relevant folded directory the agent reads
+its byte budget. A count on a directory, file or heading marks a fold. For a
+relevant folded directory the agent reads
 `.uncoded/docs/<project-relative-directory>.yaml`. It repeats until it finds the
-files it needs. If the map counts files or subdirectories under `./`, the agent
-lists or searches the directory itself.
+files it needs. For a folded file or heading it reads the Markdown file. If the
+map counts files or subdirectories under `./`, the agent lists or searches the
+directory itself.
 
 Once the agent finds a file, it reads the relevant section. It searches across
 the Markdown files for a phrase or a question that spans directories.

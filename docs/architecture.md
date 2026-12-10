@@ -10,9 +10,10 @@ configuration, validates roots, and coordinates extraction and file writes.
 | `config.py`        | Finds the nearest configuration, checks its settings, resolves the project directory, checks roots, and renders the file `init` writes. |
 | `cli.py`           | Dispatches the configured work.                                                                                                         |
 | `extract.py`       | Extracts the imports and symbols of parseable Python files, with their signatures and assignments.                                      |
-| `namespace_map.py` | Renders the Python hierarchy as YAML.                                                                                                   |
+| `namespace_map.py` | Builds the Python hierarchy and renders one complete map through `map_tree.py`.                                                         |
 | `stubs.py`         | Renders the imports, signatures, and assignments into a mirrored `.pyi` tree.                                                           |
-| `docs_map.py`      | Extracts Markdown headings once and renders bounded docs maps for the project and its directories.                                      |
+| `docs_map.py`      | Extracts Markdown headings and passes the hierarchy to `map_tree.py` for bounded docs maps.                                             |
+| `map_tree.py`      | Nests file entries, folds maps to the byte budget, and renders the project and directory maps as YAML.                                  |
 | `skill.py`         | Writes navigation and consistency review skills to both agent directories.                                                              |
 | `sync.py`          | Writes and removes generated files only when needed; reports changes without writing in check mode.                                     |
 
