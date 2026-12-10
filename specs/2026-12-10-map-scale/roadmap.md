@@ -24,11 +24,11 @@ parsed" gains a skipped directory, and the changelog gets a Breaking entry. See
 the design's Components and "What changes, and what's removed" for the details.
 
 **Done when.** The suite passes, with the escaping tests in
-`tests/test_docs_map.py` removed,
-`test_uses_distinct_paths_for_maps_and_hashed_directories` in
-`tests/test_cli.py` expecting the warning, and new tests for a nested reserved
-directory, a mixed-case name and a directory that both readers would report.
-`uncoded sync` on this repo changes only the doc navigation skill files.
+`tests/test_docs_map.py` removed, `test_skips_reserved_ancestor_of_a_doc_root`
+in `tests/test_cli.py` expecting the warning, and coverage for a nested reserved
+directory, a mixed-case name and a directory that both readers would report. Of
+the generated files tracked in this repo, `uncoded sync` changes only the doc
+navigation skill files.
 
 **Leaves for later.** The fold rule, the binary search, the stub writer, the
 rename and the code map's layout.

@@ -10,7 +10,6 @@ import os
 import subprocess
 import sys
 import textwrap
-from hashlib import sha256
 from pathlib import Path
 from unittest import mock
 
@@ -1585,11 +1584,10 @@ class TestSyncDocRoots:
     def test_skips_reserved_ancestor_of_a_doc_root(
         self, *, tmp_path, monkeypatch, capsys
     ):
-        hashed = "~" + sha256(b"notes.yaml").hexdigest()
         _init_doc_project(
             tmp_path=tmp_path,
             monkeypatch=monkeypatch,
-            doc_roots=("notes", "notes.YaML/part", hashed),
+            doc_roots=("notes", "notes.YaML/part", "~notes/reference"),
         )
 
         assert _run(monkeypatch=monkeypatch, arguments=["sync"]) == 0
@@ -1599,10 +1597,12 @@ class TestSyncDocRoots:
             "warning: skipped 1 path(s)",
         ]
         maps = tmp_path / ".uncoded/docs"
-        assert (maps / "notes.yaml").is_file()
-        assert not (maps / hashed).exists()
-        escaped = "~" + sha256(hashed.encode("utf-8")).hexdigest()
-        assert yaml.safe_load((maps / f"{escaped}.yaml").read_bytes()) == {
+        assert {path.relative_to(maps).as_posix() for path in maps.rglob("*.yaml")} == {
+            "notes.yaml",
+            "~notes.yaml",
+            "~notes/reference.yaml",
+        }
+        assert yaml.safe_load((maps / "~notes/reference.yaml").read_bytes()) == {
             "guide.md": {"Guide": {"Setup": None}}
         }
 

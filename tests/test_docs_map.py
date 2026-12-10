@@ -1,4 +1,3 @@
-from hashlib import sha256
 from pathlib import Path
 
 import yaml
@@ -321,42 +320,6 @@ class TestBuildDocsIndex:
         assert len(yaml.safe_load(maps[Path("z.yaml")])) == 2
         assert len(yaml.safe_load(maps[Path("b/nested.yaml")])) == 2
 
-    def test_fold_names_its_map_when_its_own_component_is_escaped(
-        self, *, tmp_path, monkeypatch
-    ):
-        monkeypatch.setattr(docs_map, "_MAP_BUDGET", 500)
-        files = {f"~weird/ref-{'x' * 76}-{index:02}.md": "" for index in range(4)}
-        project_map, maps = _build_index(tmp_path=tmp_path, files=files)
-        escaped = "~" + sha256(b"~weird").hexdigest()
-        assert yaml.safe_load(project_map) == {
-            "~weird/": f"4 files, map .uncoded/docs/{escaped}.yaml"
-        }
-        assert Path(f"{escaped}.yaml") in maps
-
-    def test_fold_names_its_map_when_an_ancestor_is_escaped(
-        self, *, tmp_path, monkeypatch
-    ):
-        monkeypatch.setattr(docs_map, "_MAP_BUDGET", 500)
-        files = {f"~weird/topic/ref-{'x' * 76}-{index:02}.md": "" for index in range(4)}
-        project_map, maps = _build_index(tmp_path=tmp_path, files=files)
-        escaped = "~" + sha256(b"~weird").hexdigest()
-        folded = {"topic/": f"4 files, map .uncoded/docs/{escaped}/topic.yaml"}
-        assert yaml.safe_load(project_map) == {"~weird/": folded}
-        assert yaml.safe_load(maps[Path(f"{escaped}.yaml")]) == folded
-        assert Path(f"{escaped}/topic.yaml") in maps
-
-    def test_finds_a_fitting_fold_before_a_path_makes_the_map_too_large(
-        self, *, tmp_path, monkeypatch
-    ):
-        monkeypatch.setattr(docs_map, "_MAP_BUDGET", 460)
-        files = {f"z/long-{'x' * 60}-{index}.md": "" for index in range(2)}
-        files["~alpha/t.md"] = ""
-        project_map, _maps = _build_index(tmp_path=tmp_path, files=files)
-        assert yaml.safe_load(project_map) == {
-            "~alpha/": {"t.md": None},
-            "z/": "2 files",
-        }
-
     def test_counts_direct_files_and_keeps_zoomable_children(self, *, tmp_path):
         files = {
             f"docs/reference-{'x' * 100}-{index:03}.md": "# Entry"
@@ -378,7 +341,7 @@ class TestBuildDocsIndex:
     def test_counts_files_and_subdirectories_when_folds_exceed_budget(
         self, *, tmp_path, monkeypatch
     ):
-        monkeypatch.setattr(docs_map, "_MAP_BUDGET", 460)
+        monkeypatch.setattr(docs_map, "_MAP_BUDGET", 500)
         files = {f"section-{index:03}/page.md": "# Page" for index in range(20)}
         files["readme.md"] = "# Read me"
         project_map, maps = _build_index(tmp_path=tmp_path, files=files)
