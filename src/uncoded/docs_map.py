@@ -224,15 +224,7 @@ def _fits(*, content: str) -> bool:
     return len(content.encode("utf-8")) <= _MAP_BUDGET
 
 
-def _first_fitting_fold(*, directory: _Directory) -> str | None:
-    all_folded = _render_reduced(
-        entries=_without_headings(
-            directory=directory,
-            folded={child.path for child in directory.children.values()},
-        )
-    )
-    if not _fits(content=all_folded):
-        return None
+def _first_fitting_fold(*, directory: _Directory, all_folded: str) -> str:
     order = list(_fold_order(directory=directory))
 
     def render_prefix(*, count: int) -> str:
@@ -248,17 +240,9 @@ def _first_fitting_fold(*, directory: _Directory) -> str | None:
     return render_prefix(count=prefixes[first]) if first < len(prefixes) else all_folded
 
 
-def _counted_map(*, directory: _Directory) -> str:
-    direct = (
-        {"./": _file_count(count=directory.direct_files)}
-        if directory.direct_files
-        else {}
-    )
+def _counted_map(*, direct_files: int, children: dict[str, str]) -> str:
+    direct = {"./": _file_count(count=direct_files)} if direct_files else {}
     direct_header = _DIRECT_FILES_HEADER if direct else ""
-    children = {
-        key: _file_count(count=child.file_count)
-        for key, child in directory.children.items()
-    }
     content = _render_reduced(entries=direct | children, extra_header=direct_header)
     if _fits(content=content):
         return content
@@ -294,7 +278,16 @@ def _bounded_map(*, directory: _Directory) -> str:
     )
     if _fits(content=content):
         return content
-    return _first_fitting_fold(directory=directory) or _counted_map(directory=directory)
+    folded_children = {
+        key: _file_count(count=child.file_count)
+        for key, child in directory.children.items()
+    }
+    all_folded = _render_reduced(
+        entries=dict.fromkeys(directory.entries) | folded_children
+    )
+    if _fits(content=all_folded):
+        return _first_fitting_fold(directory=directory, all_folded=all_folded)
+    return _counted_map(direct_files=directory.direct_files, children=folded_children)
 
 
 def _map_stem(*, name: str) -> str:

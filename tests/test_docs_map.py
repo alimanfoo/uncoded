@@ -4,7 +4,6 @@ import yaml
 
 from uncoded import docs_map
 from uncoded.docs_map import (
-    _MAP_BUDGET,
     _extract_headings,
     _file_headings,
     _read_doc_files,
@@ -122,16 +121,7 @@ class TestReadDocFiles:
         md = tmp_path / "README.md"
         md.write_text("# Hello\n", encoding="utf-8")
         results, _skipped = _read_doc_files(doc_roots=[md], project_directory=tmp_path)
-        assert len(results) == 1
         assert results == {"README.md": {"Hello": None}}
-
-    def test_directory_walk_reads_md_files(self, *, tmp_path):
-        (tmp_path / "a.md").write_text("# A\n", encoding="utf-8")
-        (tmp_path / "b.md").write_text("# B\n", encoding="utf-8")
-        results, _skipped = _read_doc_files(
-            doc_roots=[tmp_path], project_directory=tmp_path
-        )
-        assert len(results) == 2
 
     def test_directory_walk_sorted(self, *, tmp_path):
         (tmp_path / "z.md").write_text("z", encoding="utf-8")
@@ -147,7 +137,6 @@ class TestReadDocFiles:
         results, _skipped = _read_doc_files(
             doc_roots=[tmp_path], project_directory=tmp_path
         )
-        assert len(results) == 1
         assert list(results) == ["guide.md"]
 
     def test_directory_nested_subdir(self, *, tmp_path):
@@ -157,14 +146,7 @@ class TestReadDocFiles:
         results, _skipped = _read_doc_files(
             doc_roots=[tmp_path], project_directory=tmp_path
         )
-        assert len(results) == 1
         assert list(results) == ["docs/guide.md"]
-
-    def test_empty_directory_reads_nothing(self, *, tmp_path):
-        results, _skipped = _read_doc_files(
-            doc_roots=[tmp_path], project_directory=tmp_path
-        )
-        assert results == {}
 
     def test_lists_file_relative_to_project_directory(self, *, tmp_path):
         docs = tmp_path / "docs"
@@ -185,7 +167,6 @@ class TestReadDocFiles:
         results, skipped = _read_doc_files(
             doc_roots=[tmp_path / "docs"], project_directory=tmp_path
         )
-        assert len(results) == 1
         assert list(results) == ["docs/guide/good.md"]
         assert [s.path for s in skipped] == ["docs/guide/bad.md"]
 
@@ -219,7 +200,6 @@ class TestReadDocFiles:
         results, _skipped = _read_doc_files(
             doc_roots=[tmp_path], project_directory=tmp_path
         )
-        assert len(results) == 1
         assert results == {"guide.md": {"Guide": None}}
 
 
@@ -274,7 +254,7 @@ def _build_index(*, tmp_path, files):
     assert not skipped
     for content in [project_map, *maps.values()]:
         assert GENERATED_MARKER in content
-        assert len(content.encode("utf-8")) <= _MAP_BUDGET
+        assert len(content.encode("utf-8")) <= docs_map._MAP_BUDGET
     return project_map, maps
 
 

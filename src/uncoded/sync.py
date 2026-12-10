@@ -35,15 +35,6 @@ def _naming_failure(*, action: str, path: Path) -> Generator[None]:
         raise FileSyncError(f"cannot {action} {path.as_posix()}: {reason}") from e
 
 
-def _read_existing(*, target: Path, newline: str | None) -> str | None:
-    if not target.exists():
-        return None
-    if newline is None:
-        return target.read_text(encoding="utf-8")
-    with target.open(encoding="utf-8", newline="") as existing:
-        return existing.read()
-
-
 def _report_write(*, path: Path, exists: bool, check: bool) -> None:
     if exists:
         print(f"{'Would update' if check else 'Updated'} {path.as_posix()}")
@@ -73,8 +64,14 @@ def sync_file(
     regardless of where the caller is running from.
     """
     target = project_directory / path
-    with _naming_failure(action="read", path=path):
-        existing = _read_existing(target=target, newline=newline)
+    existing = None
+    read_newline = None if newline is None else ""
+    with (
+        _naming_failure(action="read", path=path),
+        suppress(FileNotFoundError, NotADirectoryError),
+        target.open(encoding="utf-8", newline=read_newline) as previous,
+    ):
+        existing = previous.read()
     if existing == content.replace("\n", newline or "\n"):
         return False
     if not check:

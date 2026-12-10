@@ -1547,19 +1547,12 @@ class TestSyncDocRoots:
     def test_uses_distinct_paths_for_maps_and_hashed_directories(
         self, *, tmp_path, monkeypatch
     ):
+        hashed = "~" + sha256(b"notes.yaml").hexdigest()
         _init_doc_project(
             tmp_path=tmp_path,
             monkeypatch=monkeypatch,
-            doc_roots=("notes", "notes.yaml/part"),
+            doc_roots=("notes", "notes.yaml/part", hashed),
         )
-        hashed = "~" + sha256(b"notes.yaml").hexdigest()
-        (tmp_path / "pyproject.toml").write_text(
-            f'[tool.uncoded]\ndoc-roots = ["notes", "notes.yaml/part", "{hashed}"]\n',
-            encoding="utf-8",
-        )
-        reserved = tmp_path / hashed
-        reserved.mkdir()
-        (reserved / "other.md").write_text("# Other", encoding="utf-8")
 
         assert _run(monkeypatch=monkeypatch, arguments=["sync"]) == 0
         maps = tmp_path / ".uncoded/docs"
@@ -1568,7 +1561,7 @@ class TestSyncDocRoots:
         assert (maps / hashed / "part.yaml").is_file()
         escaped = "~" + sha256(hashed.encode("utf-8")).hexdigest()
         assert yaml.safe_load((maps / f"{escaped}.yaml").read_bytes()) == {
-            "other.md": {"Other": None}
+            "guide.md": {"Guide": {"Setup": None}}
         }
 
     def test_check_reports_new_missing_and_orphan_maps_without_writing(
