@@ -7,7 +7,7 @@ agent follows this workflow during a task.
 ## Start a task
 
 The agent runs `uncoded sync`, so that the index is current. It then loads
-`.uncoded/namespace.yaml` in full to learn the Python symbols that exist. For a
+`.uncoded/code.yaml` in full to learn the Python symbols that exist. For a
 documentation task, it starts with the project's docs map at
 `.uncoded/docs.yaml`.
 
@@ -20,9 +20,9 @@ The agent adds detail only when the task needs it. This progressive disclosure
 keeps broad work on compact views and limits source reads to the implementations
 that matter.
 
-1. The namespace map shows every indexed symbol and its file. It is often enough
-   for questions about structure or where a feature lives.
-2. The file's stub under `.uncoded/stubs/` adds imports, parameter names and
+1. The code map shows every indexed symbol and its file. It is often enough for
+   questions about structure or where a feature lives.
+2. The file's stub under `.uncoded/code/` adds imports, parameter names and
    annotations, return types, and assignments. It omits parameter defaults,
    decorators, docstrings, and function bodies. It is often enough for questions
    about names and types.

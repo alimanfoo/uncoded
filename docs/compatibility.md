@@ -17,8 +17,8 @@ The contract covers:
 - the kind of project that uncoded supports, and the file that holds its
   settings;
 - each setting;
-- each generated file's path, and the layout of the namespace map, the docs maps
-  and the stubs;
+- each generated file's path, and the layout of the code map, the docs maps and
+  the stubs;
 - what each uncoded skill tells the agent to do; and
 - the Python versions that uncoded runs on.
 

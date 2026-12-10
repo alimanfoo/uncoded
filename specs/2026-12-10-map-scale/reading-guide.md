@@ -1,9 +1,9 @@
 # Reading guide: navigating a large codebase or doc collection
 
 This guide is a route through the code that [requirements.md](requirements.md)
-touches. It covers the namespace map, the docs map's folding, how both are
-written, the stub as the level below a file, and the skills that tell the agent
-how to read them.
+touches. It covers the code map, the docs map's folding, how both are written,
+the stub as the level below a file, and the skills that tell the agent how to
+read them.
 
 ## The big picture
 
@@ -14,13 +14,13 @@ file dicts under directory keys that end in `/`. By the time either map is
 built, a code tree and a docs tree look alike: directories, then files, then a
 nested tree of names inside each file.
 
-Where they part ways is what happens next. `namespace_map.py` renders the whole
-tree into one file, `.uncoded/namespace.yaml`, with no size check. `docs_map.py`
-passes its tree to `build_maps` in `map_tree.py`, which folds each map
-independently until it fits 24,000 bytes. Each directory gets its own map under
+Where they part ways is what happens next. `code_map.py` renders the whole tree
+into one file, `.uncoded/code.yaml`, with no size check. `docs_map.py` passes
+its tree to `build_maps` in `map_tree.py`, which folds each map independently
+until it fits 24,000 bytes. Each directory gets its own map under
 `.uncoded/docs/`, so a folded directory always has a deeper map behind it.
 
-`cli.py` writes both. `_sync_code_index` writes the namespace map, and
+`cli.py` writes both. `_sync_code_index` writes the code map, and
 `_sync_documentation_index` writes `.uncoded/docs.yaml`. Both pass their
 mirrored files to `sync_directory` in `sync.py`. What the agent does with all
 this is plain Markdown in the package: `code_navigation.md`, `doc_navigation.md`
@@ -32,13 +32,12 @@ stub, the skills, then the constraints.
 
 ## The shared tree
 
-Start with `src/uncoded/namespace_map.py`, which is short. `_file_entry` maps
-each symbol to `_members`, which gives a class's members as `{name: None}`, or
-`None` for a class with no members and for anything that isn't a class. A name
-defined twice in one body appears once, because it's a dict key.
-`build_namespace_map` passes the file entries to `nest_by_path`, and
-`render_namespace_map` renders them under `_NAMESPACE_HEADER` with
-`render_yaml_tree`.
+Start with `src/uncoded/code_map.py`, which is short. `_file_entry` maps each
+symbol to `_members`, which gives a class's members as `{name: None}`, or `None`
+for a class with no members and for anything that isn't a class. A name defined
+twice in one body appears once, because it's a dict key. `build_code_map` passes
+the file entries to `nest_by_path`, and `render_code_map` renders them under
+`_CODE_MAP_HEADER` with `render_yaml_tree`.
 
 Then `src/uncoded/map_tree.py`: `nest_by_path` splits each project-relative path
 on `/` and nests the entry under `dir/` keys, and `render_yaml_tree` dumps the
@@ -83,7 +82,7 @@ case, reserving those suffixes for generated files.
 `sync_directory`. When code maps use the same builder, their directory maps will
 go beside the stubs. `render_stubs` keys stubs by
 `Path(rel_path).with_suffix(".pyi")`, and the CLI writes them under
-`.uncoded/stubs/`.
+`.uncoded/code/`.
 
 ## Writing the maps
 
@@ -102,16 +101,16 @@ orphans.
 
 The docs side writes `.uncoded/docs.yaml` with `newline="\n"`, and the earlier
 design says this keeps on-disk sizes equal on every platform. The code side
-writes `.uncoded/namespace.yaml` through `sync_generated_file` with no
-`newline`, so on Windows it gets CRLF. The directory writer also uses LF for
-docs maps and platform line endings for stubs. With no source roots,
-`_sync_code_index` removes the namespace map by passing `None`. Each index
-clears its directory by passing `sync_directory` an empty mapping.
+writes `.uncoded/code.yaml` through `sync_generated_file` with no `newline`, so
+on Windows it gets CRLF. The directory writer also uses LF for docs maps and
+platform line endings for stubs. With no source roots, `_sync_code_index`
+removes the code map by passing `None`. Each index clears its directory by
+passing `sync_directory` an empty mapping.
 
 ## The stub, the level below a file
 
 Read `_render_stub`, `_symbol_blocks` and `_render_class` in `stubs.py`. The
-stub and the namespace map's `_file_entry` read the same `PythonFile` from
+stub and the code map's `_file_entry` read the same `PythonFile` from
 `extract.py`. The stub writes every symbol in source order and every member of
 every class beneath it. Where the map lists a name defined twice once, the stub
 writes each definition (`test_shows_each_definition_of_a_name_defined_twice` in
@@ -130,19 +129,19 @@ Read `src/uncoded/code_navigation.md`, `doc_navigation.md` and
 which only add front matter and the marker. So the skills change by editing
 those Markdown files.
 
-`code_navigation.md` tells the agent to read the namespace map "once, in full,
-at session start". Its dispatch rule sends a symbol name to the index, never to
+`code_navigation.md` tells the agent to read the code map "once, in full, at
+session start". Its dispatch rule sends a symbol name to the index, never to
 grep. `doc_navigation.md` follows a folded directory to
 `.uncoded/docs/<project-relative-directory>.yaml` and a folded file or heading
 to the Markdown file. It also says to read on by line range if a tool cuts a map
 off, because 24,000 bytes isn't guaranteed to be under every tool's token limit.
-`consistency_review.md` reads the namespace map in full.
+`consistency_review.md` reads the code map in full.
 
 ## The constraints
 
-- **Import layers.** In `pyproject.toml`, `namespace_map` and `docs_map` are
-  both in the middle layer, and `docs/architecture.md` says no middle-layer
-  module imports another. The shared `map_tree.py` lives in the foundation. The
+- **Import layers.** In `pyproject.toml`, `code_map` and `docs_map` are both in
+  the middle layer, and `docs/architecture.md` says no middle-layer module
+  imports another. The shared `map_tree.py` lives in the foundation. The
   contract is `exhaustive = true`, so a new module fails until it's placed in a
   layer.
 - **Special cases.** A conditional that names a situation rather than applying a
@@ -150,15 +149,15 @@ off, because 24,000 bytes isn't guaranteed to be under every tool's token limit.
 - **Coverage and complexity.** 100% branch coverage, and the complexity checks
   in `pyproject.toml`.
 - **Tests.** `tests/test_docs_map.py` covers the fold order, counts and budget
-  boundaries. `test_header_mentions_stub_pointer` in
-  `tests/test_namespace_map.py` pins the namespace header's pointer to the
-  stubs. `test_fold_points_to_directory_map_from_a_subdirectory` in
-  `tests/test_cli.py` follows a fold end to end.
+  boundaries. `test_header_mentions_stub_pointer` in `tests/test_code_map.py`
+  pins the namespace header's pointer to the stubs.
+  `test_fold_points_to_directory_map_from_a_subdirectory` in `tests/test_cli.py`
+  follows a fold end to end.
 
 ## The sharp edges
 
 - **A fold can grow a map.** A count for a single short child can add more bytes
   than it saves; the running total handles either sign of the change.
-- **Line endings.** The namespace map is written with the platform's line
-  endings, and the docs maps with LF. A byte budget on the namespace map would
-  mean different things on Windows unless that changes.
+- **Line endings.** The code map is written with the platform's line endings,
+  and the docs maps with LF. A byte budget on the code map would mean different
+  things on Windows unless that changes.

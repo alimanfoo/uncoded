@@ -25,15 +25,15 @@ indexed tools don't.
 
 ## How to execute the rule
 
-The code index has two parts: a namespace map and per-file stubs. Start with the
-map and add detail only when the task needs it.
+The code index has two parts: a code map and per-file stubs. Start with the map
+and add detail only when the task needs it.
 
-**Step 1: Orient. Sync, then read the namespace map.** Run
-`uv run uncoded sync`, so that the map is current. Then, before answering the
-user and before any other tool call:
+**Step 1: Orient. Sync, then read the code map.** Run `uv run uncoded sync`, so
+that the map is current. Then, before answering the user and before any other
+tool call:
 
 ```text
-Read .uncoded/namespace.yaml
+Read .uncoded/code.yaml
 ```
 
 This lists every symbol under the source roots: classes, functions, methods,
@@ -43,11 +43,11 @@ guesses. They reflect what a project like this probably contains, not what is
 actually here. Read it once, in full, at session start.
 
 **Step 2: Understand. Read the `.pyi` stub before any `.py` source.** Stub paths
-mirror source paths under `.uncoded/stubs/`:
+mirror source paths under `.uncoded/code/`:
 
 ```text
-src/foo/bar.py      →  .uncoded/stubs/src/foo/bar.pyi
-tests/test_foo.py   →  .uncoded/stubs/tests/test_foo.pyi
+src/foo/bar.py      →  .uncoded/code/src/foo/bar.pyi
+tests/test_foo.py   →  .uncoded/code/tests/test_foo.pyi
 ```
 
 The stub contains imports, parameter names and annotations, return types, and
@@ -98,9 +98,9 @@ Per task:
 
 **Step 4: Refresh.** After every modification to indexed Python source, run
 `uv run uncoded sync` before the next code-navigation operation. The
-modification can change the namespace map and stubs. Run it too whenever you
-notice that something else has changed files, such as a pull, a checkout, or
-another agent working in the same project.
+modification can change the code map and stubs. Run it too whenever you notice
+that something else has changed files, such as a pull, a checkout, or another
+agent working in the same project.
 
 ## Where Read, Edit, and grep are still the right tools
 

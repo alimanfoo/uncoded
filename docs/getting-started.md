@@ -34,8 +34,8 @@ writes. With both kinds of root, the output is:
 
 | Output                                  | Purpose                                                   |
 | --------------------------------------- | --------------------------------------------------------- |
-| `.uncoded/namespace.yaml`               | Lists Python symbols and their locations.                 |
-| `.uncoded/stubs/`                       | Records imports, signatures, and assignments.             |
+| `.uncoded/code.yaml`                    | Lists Python symbols and their locations.                 |
+| `.uncoded/code/`                        | Records imports, signatures, and assignments.             |
 | `.uncoded/docs.yaml`                    | Shows the project's Markdown files and headings that fit. |
 | `.uncoded/docs/`                        | Holds directory maps for zooming in.                      |
 | `.agents/skills/` and `.claude/skills/` | Hold the uncoded skills.                                  |
@@ -73,11 +73,11 @@ Read the index first, then show me one function or documentation section
 that explains how the project works.
 ```
 
-For Python code, the agent should move from `.uncoded/namespace.yaml` to a
-matching stub and then to `uncoded body` as it needs more detail. The agent can
-stop after the map or stub when that view answers the question. For
-documentation, it should load `.uncoded/docs.yaml`, follow relevant folded
-directories using their maps, and read the relevant section.
+For Python code, the agent should move from `.uncoded/code.yaml` to a matching
+stub and then to `uncoded body` as it needs more detail. The agent can stop
+after the map or stub when that view answers the question. For documentation, it
+should load `.uncoded/docs.yaml`, follow relevant folded directories using their
+maps, and read the relevant section.
 
 <span id="keep-the-index-current"></span>
 

@@ -1,18 +1,18 @@
-"""Generate a YAML namespace map from extracted symbols."""
+"""Generate a YAML code map from extracted symbols."""
 
 from uncoded.extract import ClassSymbol, PythonFile, Symbol
 from uncoded.map_tree import nest_by_path, render_yaml_tree
 from uncoded.markers import GENERATED_MARKER
 
-_NAMESPACE_HEADER = f"""\
-# Namespace map of this codebase, for agent navigation.
+_CODE_MAP_HEADER = f"""\
+# Code map of this codebase, for agent navigation.
 # {GENERATED_MARKER}
 #
 # Pure key hierarchy (no lists, no values); indent to zoom in.
 # Directory keys end with "/".
 #
 # For signatures and types, see stubs:
-#   src/foo/bar.py  →  .uncoded/stubs/src/foo/bar.pyi
+#   src/foo/bar.py  →  .uncoded/code/src/foo/bar.pyi
 """
 
 
@@ -36,8 +36,8 @@ def _file_entry(*, python_file: PythonFile) -> dict:
     return {s.name: _members(symbol=s) for s in python_file.symbols}
 
 
-def build_namespace_map(*, python_files: list[PythonFile]) -> dict:
-    """Build a nested dict representing the namespace.
+def build_code_map(*, python_files: list[PythonFile]) -> dict:
+    """Build the code map as a nested dictionary.
 
     Keys are paths relative to the project directory. Directory keys have a
     trailing slash. Symbols sit directly under their file key.
@@ -50,6 +50,6 @@ def build_namespace_map(*, python_files: list[PythonFile]) -> dict:
     )
 
 
-def render_namespace_map(*, mapping: dict) -> str:
-    """Render a namespace map dict as a YAML string with an explanatory header."""
-    return render_yaml_tree(header=_NAMESPACE_HEADER, mapping=mapping)
+def render_code_map(*, mapping: dict) -> str:
+    """Render a code map dict as a YAML string with an explanatory header."""
+    return render_yaml_tree(header=_CODE_MAP_HEADER, mapping=mapping)
