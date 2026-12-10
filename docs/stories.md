@@ -251,10 +251,9 @@ needed.
 
 The agent needs to know what the documentation says about a topic. It starts
 with the project's docs map. When a directory with a file count looks relevant,
-the agent reads its map under `.uncoded/docs/`, using the path in the fold when
-given, and follows relevant folds until it finds the files it needs. If the map
-counts files or subdirectories under `./`, the agent lists or searches the
-directory itself.
+the agent reads `.uncoded/docs/<project-relative-directory>.yaml` and follows
+relevant folds until it finds the files it needs. If the map counts files or
+subdirectories under `./`, the agent lists or searches the directory itself.
 
 Two headings with the same text under the same parent heading appear in the docs
 map as, for example, "Usage" and "Usage (2)". For "Usage (2)", the agent reads
@@ -455,9 +454,9 @@ reserved directory along each skipped file's path. It warns once per path,
 carries on with the rest, and ends with a count of skipped paths. An agent that
 cannot find a symbol or heading it expected checks the warnings.
 
-`uncoded sync` and `uncoded check` still exit with status `0`. A half-edited
-file is normal during a task, and broken Python in a commit is caught by the
-tools built for that.
+`uncoded sync` exits with status `0` when it finishes updating the generated
+files. `uncoded check` exits with status `0` if the generated files are current
+and status `1` if they still need to be updated.
 
 ### A name defined twice in one module body or class body
 
