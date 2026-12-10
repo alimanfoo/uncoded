@@ -2,17 +2,17 @@ import textwrap
 
 import yaml
 
-from uncoded.extract import _extract_python_file
-from uncoded.namespace_map import (
-    _NAMESPACE_HEADER,
-    build_namespace_map,
-    render_namespace_map,
+from uncoded.code_map import (
+    _CODE_MAP_HEADER,
+    build_code_map,
+    render_code_map,
 )
+from uncoded.extract import _extract_python_file
 
 
 def _map(*, sources):
-    """Build the namespace map of the Python files that map rel_path to source."""
-    return build_namespace_map(
+    """Build the code map of the Python files that map rel_path to source."""
+    return build_code_map(
         python_files=[
             _extract_python_file(source=textwrap.dedent(source), rel_path=rel_path)
             for rel_path, source in sources.items()
@@ -20,7 +20,7 @@ def _map(*, sources):
     )
 
 
-class TestBuildNamespaceMap:
+class TestBuildCodeMap:
     def test_single_file(self):
         result = _map(
             sources={
@@ -136,28 +136,28 @@ class TestBuildNamespaceMap:
         }
 
 
-class TestRenderNamespaceMap:
+class TestRenderCodeMap:
     def test_roundtrips_through_yaml(self):
-        namespace = _map(
+        mapping = _map(
             sources={"src/pkg/core.py": "class Engine:\n    def run(self): ...\n"}
         )
-        output = render_namespace_map(mapping=namespace)
+        output = render_code_map(mapping=mapping)
 
-        assert yaml.safe_load(output) == namespace
+        assert yaml.safe_load(output) == mapping
 
     def test_preserves_insertion_order(self):
-        namespace = _map(
+        mapping = _map(
             sources={
                 "src/pkg/zebra.py": "def z_func(): ...\n",
                 "src/pkg/alpha.py": "def a_func(): ...\n",
             }
         )
-        output = render_namespace_map(mapping=namespace)
+        output = render_code_map(mapping=mapping)
 
         assert output.index("zebra.py") < output.index("alpha.py")
 
     def test_function_renders_without_null(self):
-        output = render_namespace_map(
+        output = render_code_map(
             mapping=_map(sources={"src/pkg/utils.py": "def compute(): ...\n"})
         )
 
@@ -165,15 +165,15 @@ class TestRenderNamespaceMap:
         assert "null" not in output
 
     def test_header_appears_at_top(self):
-        output = render_namespace_map(
+        output = render_code_map(
             mapping=_map(sources={"src/pkg/utils.py": "def compute(): ...\n"})
         )
-        assert output.startswith(_NAMESPACE_HEADER)
+        assert output.startswith(_CODE_MAP_HEADER)
         # Header must precede any non-comment YAML content.
-        assert output.index(_NAMESPACE_HEADER) < output.index("src/")
+        assert output.index(_CODE_MAP_HEADER) < output.index("src/")
 
     def test_header_mentions_stub_pointer(self):
         # The header's job is partly to tell a cold-start agent where to find
         # signatures and types. Lock in that pointer.
-        output = render_namespace_map(mapping=build_namespace_map(python_files=[]))
-        assert ".uncoded/stubs/" in output
+        output = render_code_map(mapping=build_code_map(python_files=[]))
+        assert ".uncoded/code/" in output

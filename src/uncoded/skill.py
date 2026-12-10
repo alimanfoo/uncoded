@@ -34,7 +34,7 @@ _SKILLS: list[_Skill] = [
             "Review a Python codebase for semantic and naming consistency. It"
             " reports only concrete disagreements between two claims about the"
             " same concept, with verbatim evidence for each claim. It assumes"
-            " uncoded is installed (.uncoded/namespace.yaml and .uncoded/stubs/"
+            " uncoded is installed (.uncoded/code.yaml and .uncoded/code/"
             " present)."
         ),
         skill_source="consistency_review.md",

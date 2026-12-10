@@ -24,12 +24,12 @@ navigation rules.
 
 ## Orientation
 
-Read `.uncoded/namespace.yaml` in full. Use its package structure and symbol
-names to map the codebase's main concepts and vocabulary.
+Read `.uncoded/code.yaml` in full. Use its package structure and symbol names to
+map the codebase's main concepts and vocabulary.
 
 ## Vocabulary sweep
 
-Use the namespace and stubs to find candidates, then confirm semantic overlap
+Use the code map and stubs to find candidates, then confirm semantic overlap
 from signatures, docstrings, or bodies. Look for:
 
 - **Competing terms:** different names for substantively the same concept.

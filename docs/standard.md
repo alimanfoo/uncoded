@@ -344,7 +344,7 @@ Parallel concepts have parallel operations.
 - Bar: each pair has parallel operations with parallel names, and shares code
   where its two halves do the same thing. An asymmetry stands only where the
   concepts page or the stories name the difference.
-- Check: review, reading the namespace map, which `uncoded sync` writes.
+- Check: review, reading the code map, which `uncoded sync` writes.
 
 ## Definition of done
 

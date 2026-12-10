@@ -397,5 +397,5 @@ with the development dependencies installed.
   section read against the code, `docs/commands.md`, `docs/configuration.md` and
   the skill sources read against the code and each command's `--help`, every
   conditional under `src` read for the situation it names, every branch, raise
-  and assert under `src` read for a state the types could rule out, and the
-  namespace map read for parallel operations.
+  and assert under `src` read for a state the types could rule out, and the code
+  map read for parallel operations.

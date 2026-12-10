@@ -43,7 +43,7 @@ def greet(name: str) -> str:
 
 ### The map
 
-```yaml title=".uncoded/namespace.yaml (excerpt)"
+```yaml title=".uncoded/code.yaml (excerpt)"
 src/:
   greetings.py:
     greet:
@@ -57,7 +57,7 @@ The map is the first view. It shows that `greet` exists and where to find it.
 When the agent needs the function's parameters and return type, it reads the
 generated stub:
 
-```python title=".uncoded/stubs/src/greetings.pyi (excerpt)"
+```python title=".uncoded/code/src/greetings.pyi (excerpt)"
 def greet(name: str) -> str: ...
 ```
 

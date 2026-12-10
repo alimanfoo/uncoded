@@ -143,15 +143,15 @@ that directory, at any depth. A Markdown file is a file whose name ends in
 `.md`. A single file can be a root because its headings form a tree of their
 own.
 
-### Namespace map
+### Code map
 
-The **namespace map** is the file `.uncoded/namespace.yaml`. It holds the
-symbols of the Python files under the source roots as one tree: directories and
-files by their path relative to the project directory, each file's symbols
-beneath it, and each class's symbols beneath the class. It lists each file's and
-each class's symbols in the order that the Python file defines them, as a stub
-does, and a name defined more than once where it is first defined. A file with
-no symbols is left out.
+The **code map** is the file `.uncoded/code.yaml`. It holds the symbols of the
+Python files under the source roots as one tree: directories and files by their
+path relative to the project directory, each file's symbols beneath it, and each
+class's symbols beneath the class. It lists each file's and each class's symbols
+in the order that the Python file defines them, as a stub does, and a name
+defined more than once where it is first defined. A file with no symbols is left
+out.
 
 ### Docs map
 
@@ -183,7 +183,7 @@ imports from its module body, each class's bases, each function's and method's
 signature, and each assignment's annotation and, when short, its value. It lists
 the symbols of each module body and class body in the order that the Python file
 defines them. It sits at the Python file's path relative to the project
-directory, under `.uncoded/stubs/`.
+directory, under `.uncoded/code/`.
 
 A stub is laid out in the **standard stub style**, the layout that ruff and
 Black write for `.pyi` files.
@@ -193,7 +193,7 @@ and decorators, so a type checker would misread it.
 
 ### Code index
 
-The **code index** is the namespace map and the stubs.
+The **code index** is the code map and the stubs.
 
 Replaces: "symbol index".
 
