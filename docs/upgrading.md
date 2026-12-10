@@ -22,6 +22,11 @@ of `.uncoded/`, then delete that directory before the first
 refer to `.uncoded/namespace.yaml` or `.uncoded/stubs/` or assume the project's
 code map always lists every symbol.
 
+For custom docs map consumers, derive directory map paths by appending `.yaml`
+to the project-relative directory under `.uncoded/docs/`. Folds now give counts.
+If you want to keep indexing files beneath a directory whose name ends in
+`.yaml` or `.pyi`, regardless of case, rename the directory before syncing.
+
 ## From version 6 to version 7
 
 Version 7 still writes the project's docs map at `.uncoded/docs.yaml`. Large

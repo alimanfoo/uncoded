@@ -42,7 +42,8 @@ entries under `./`, list the directory to find them. Run `uv run uncoded sync`
 if a map or stub the index points to is missing.
 
 **Step 3: Understand. Read the `.pyi` stub before any `.py` source.** Stub paths
-mirror source paths under `.uncoded/code/`:
+mirror source paths under `.uncoded/code/`, with the final `.py` replaced by
+`.pyi`.
 
 ```text
 src/foo/bar.py      →  .uncoded/code/src/foo/bar.pyi

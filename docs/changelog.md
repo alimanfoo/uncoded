@@ -44,6 +44,8 @@ includes it. Each entry links the pull request that made the change.
   bytes. Directory code maps live beside the stubs under `.uncoded/code/`. Code
   maps use LF line endings on every platform. The code navigation skill explains
   how to follow folds. ([#461](https://github.com/alimanfoo/uncoded/pull/461))
+- A source file named `.py` now has a stub named `.pyi`, so it can be indexed
+  alongside `.py.py`. ([#454](https://github.com/alimanfoo/uncoded/pull/454))
 
 ## [7.0.0](https://github.com/alimanfoo/uncoded/releases/tag/v7.0.0) — 2026-12-10
 

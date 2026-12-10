@@ -78,8 +78,8 @@ regardless of case, reserving those suffixes for generated files.
 
 `DOCS_MAP_DIRECTORY` is the output directory that the CLI gives to
 `sync_directory` for documentation. Directory code maps share the code index's
-directory with stubs. `render_stubs` keys stubs by
-`Path(rel_path).with_suffix(".pyi")`, and the CLI writes them under
+directory with stubs. `render_stubs` replaces the final `.py` on each
+project-relative path with `.pyi`, and the CLI writes the stubs under
 `.uncoded/code/`.
 
 ## Writing the maps

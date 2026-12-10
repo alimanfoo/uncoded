@@ -148,7 +148,7 @@ def _render_stub(*, python_file: PythonFile) -> str:
 def render_stubs(*, python_files: list[PythonFile]) -> dict[Path, str]:
     """Return stub contents keyed by path relative to the stubs directory."""
     return {
-        Path(python_file.rel_path).with_suffix(".pyi"): _render_stub(
+        Path(python_file.rel_path[: -len(".py")] + ".pyi"): _render_stub(
             python_file=python_file
         )
         for python_file in python_files

@@ -179,8 +179,8 @@ agents to read, for one Python file that has symbols. It holds the file's
 imports from its module body, each class's bases, each function's and method's
 signature, and each assignment's annotation and, when short, its value. It lists
 the symbols of each module body and class body in the order that the Python file
-defines them. It sits at the Python file's path relative to the project
-directory, under `.uncoded/code/`.
+defines them. It sits under `.uncoded/code/` at the Python file's
+project-relative path, with the final `.py` replaced by `.pyi`.
 
 A stub is laid out in the **standard stub style**, the layout that ruff and
 Black write for `.pyi` files.

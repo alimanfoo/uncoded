@@ -13,7 +13,7 @@ _CODE_MAP_HEADER = f"""\
 # Directory keys end with "/". A key with a count is folded: open a
 # directory's map (.uncoded/code/<project-relative-directory>.yaml) or,
 # for a folded file or class, the file's stub under .uncoded/code/.
-# In the mirrored directory, the stub uses the source file's stem plus .pyi.
+# To name the stub, replace the source filename's final .py with .pyi.
 # ./ counts entries directly in this directory. List the directory to find them.
 """
 

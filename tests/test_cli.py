@@ -113,6 +113,19 @@ class TestSyncApplyMode:
         for skill_path in _SOURCE_SKILL_PATHS:
             assert (tmp_path / skill_path).exists()
 
+    def test_writes_distinct_stubs_for_dot_py_and_dot_py_py(
+        self, *, tmp_path, monkeypatch
+    ):
+        _init_source_project(tmp_path=tmp_path, monkeypatch=monkeypatch)
+        (tmp_path / "src/.py").write_text("hidden = 1\n", encoding="utf-8")
+        (tmp_path / "src/.py.py").write_text("other = 2\n", encoding="utf-8")
+
+        assert _run(monkeypatch=monkeypatch, arguments=["sync"]) == 0
+        stubs = tmp_path / ".uncoded/code/src"
+        assert "hidden = 1\n" in (stubs / ".pyi").read_text(encoding="utf-8")
+        assert "other = 2\n" in (stubs / ".py.pyi").read_text(encoding="utf-8")
+        assert _run(monkeypatch=monkeypatch, arguments=["check"]) == 0
+
     def test_second_run_changes_nothing(self, *, tmp_path, monkeypatch):
         _init_source_project(tmp_path=tmp_path, monkeypatch=monkeypatch)
         (tmp_path / "src" / "foo.py").write_text(
