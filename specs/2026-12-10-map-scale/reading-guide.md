@@ -14,13 +14,11 @@ file dicts under directory keys that end in `/`. By the time either map is
 built, a code tree and a docs tree look alike: directories, then files, then a
 nested tree of names inside each file.
 
-Where they part ways is what happens next. `code_map.py` renders the whole tree
-into one file, `.uncoded/code.yaml`, with no size check. `docs_map.py` passes
-its tree to `build_maps` in `map_tree.py`, which folds each map independently
-until it fits 24,000 bytes. Each directory gets its own map under
-`.uncoded/docs/`, so a folded directory always has a deeper map behind it.
+Both `code_map.py` and `docs_map.py` pass their trees to `build_maps` in
+`map_tree.py`, which folds each map independently until it fits 24,000 bytes.
+Each directory gets its own map under `.uncoded/code/` or `.uncoded/docs/`.
 
-`cli.py` writes both. `_sync_code_index` writes the code map, and
+`cli.py` writes both. `_sync_code_index` writes `.uncoded/code.yaml`, and
 `_sync_documentation_index` writes `.uncoded/docs.yaml`. Both pass their
 mirrored files to `sync_directory` in `sync.py`. What the agent does with all
 this is plain Markdown in the package: `code_navigation.md`, `doc_navigation.md`
@@ -35,12 +33,12 @@ stub, the skills, then the constraints.
 Start with `src/uncoded/code_map.py`, which is short. `_file_entry` maps each
 symbol to `_members`, which gives a class's members as `{name: None}`, or `None`
 for a class with no members and for anything that isn't a class. A name defined
-twice in one body appears once, because it's a dict key. `build_code_map` passes
-the file entries to `nest_by_path`, and `render_code_map` renders them under
-`_CODE_MAP_HEADER` with `render_yaml_tree`.
+twice in one body appears once, because it's a dict key. `build_code_maps` nests
+the file entries and supplies the code map header and the noun `symbol` to
+`build_maps`.
 
 Then `src/uncoded/map_tree.py`: `nest_by_path` splits each project-relative path
-on `/` and nests the entry under `dir/` keys, and `render_yaml_tree` dumps the
+on `/` and nests the entry under `dir/` keys, and `_render_yaml_tree` dumps the
 dict with `None` rendered as empty, after a comment header. The shared renderer
 uses PyYAML without line wrapping.
 
@@ -74,13 +72,13 @@ compact layout of the first child beneath an explicit YAML key.
 ## Map paths
 
 Read `_directories` in `map_tree.py`. The map of directory `D/` is at
-`.uncoded/docs/D.yaml`, mirroring the doc tree. `root_files` in
-`read_helpers.py` skips directories ending in `.yaml` or `.pyi` regardless of
-case, reserving those suffixes for generated files.
+`.uncoded/code/D.yaml` or `.uncoded/docs/D.yaml`, mirroring the indexed tree.
+`root_files` in `read_helpers.py` skips directories ending in `.yaml` or `.pyi`
+regardless of case, reserving those suffixes for generated files.
 
 `DOCS_MAP_DIRECTORY` is the output directory that the CLI gives to
-`sync_directory`. When code maps use the same builder, their directory maps will
-go beside the stubs. `render_stubs` keys stubs by
+`sync_directory` for documentation. Directory code maps share the code index's
+directory with stubs. `render_stubs` keys stubs by
 `Path(rel_path).with_suffix(".pyi")`, and the CLI writes them under
 `.uncoded/code/`.
 
@@ -99,13 +97,12 @@ directory junctions before it descends into them and refuses symbolic links in
 the output path. `_scan_directory` treats symbolic links inside the directory as
 orphans.
 
-The docs side writes `.uncoded/docs.yaml` with `newline="\n"`, and the earlier
-design says this keeps on-disk sizes equal on every platform. The code side
-writes `.uncoded/code.yaml` through `sync_generated_file` with no `newline`, so
-on Windows it gets CRLF. The directory writer also uses LF for docs maps and
-platform line endings for stubs. With no source roots, `_sync_code_index`
-removes the code map by passing `None`. Each index clears its directory by
-passing `sync_directory` an empty mapping.
+Both project maps use `newline="\n"` to keep on-disk sizes equal across
+platforms. For directory maps and stubs the caller passes a `FileContent` per
+output path. Directory code maps and stubs share one `sync_directory` call, with
+LF for maps and platform line endings for stubs. With no source roots,
+`_sync_code_index` removes the project's code map by passing `None`. Each index
+clears its directory by passing `sync_directory` an empty mapping.
 
 ## The stub, the level below a file
 
@@ -129,13 +126,14 @@ Read `src/uncoded/code_navigation.md`, `doc_navigation.md` and
 which only add front matter and the marker. So the skills change by editing
 those Markdown files.
 
-`code_navigation.md` tells the agent to read the code map "once, in full, at
-session start". Its dispatch rule sends a symbol name to the index, never to
-grep. `doc_navigation.md` follows a folded directory to
-`.uncoded/docs/<project-relative-directory>.yaml` and a folded file or heading
-to the Markdown file. It also says to read on by line range if a tool cuts a map
-off, because 24,000 bytes isn't guaranteed to be under every tool's token limit.
-`consistency_review.md` reads the code map in full.
+`code_navigation.md` starts with the project's code map and follows folds into
+directory code maps and stubs. It allows text search when the maps the agent has
+read give it no file for the name. `doc_navigation.md` follows a folded
+directory to `.uncoded/docs/<project-relative-directory>.yaml` and a folded file
+or heading to the Markdown file. It also says to read on by line range if a tool
+cuts a map off, because 24,000 bytes isn't guaranteed to be under every tool's
+token limit. `consistency_review.md` follows folds as the agent's context
+allows.
 
 ## The constraints
 
@@ -149,15 +147,13 @@ off, because 24,000 bytes isn't guaranteed to be under every tool's token limit.
 - **Coverage and complexity.** 100% branch coverage, and the complexity checks
   in `pyproject.toml`.
 - **Tests.** `tests/test_docs_map.py` covers the fold order, counts and budget
-  boundaries. `test_header_mentions_stub_pointer` in `tests/test_code_map.py`
-  pins the code map header's pointer to the stubs.
-  `test_fold_points_to_directory_map_from_a_subdirectory` in `tests/test_cli.py`
-  follows a fold end to end.
+  boundaries. `tests/test_code_map.py` covers class and file folds and the zoom
+  header. `tests/test_cli.py` checks the map budget and mirrored paths on a
+  large generated Python project and checks on-disk line endings.
 
 ## The sharp edges
 
 - **A fold can grow a map.** A count for a single short child can add more bytes
   than it saves; the running total handles either sign of the change.
-- **Line endings.** The code map is written with the platform's line endings,
-  and the docs maps with LF. A byte budget on the code map would mean different
-  things on Windows unless that changes.
+- **Line endings.** The byte budget counts LF, so both kinds of maps use LF on
+  disk. Stubs use platform line endings even when they share the directory.

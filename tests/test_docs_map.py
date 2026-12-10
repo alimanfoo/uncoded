@@ -259,7 +259,7 @@ def _build_index(*, tmp_path, files):
 
 
 def _set_budget(*, monkeypatch, mapping):
-    content = map_tree.render_yaml_tree(header=docs_map._MAP_HEADER, mapping=mapping)
+    content = map_tree._render_yaml_tree(header=docs_map._MAP_HEADER, mapping=mapping)
     monkeypatch.setattr(map_tree, "_MAP_BUDGET", len(content.encode("utf-8")))
 
 

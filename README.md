@@ -6,9 +6,9 @@ the actual code. The result is plausible-looking output built on a hallucinated
 understanding of the code.
 
 **uncoded** builds a static index that gives agents progressively deeper views
-of a codebase. Agents start with the code map, read compact stubs when they need
-parameters and types, and retrieve only the definitions that they need. Each
-view adds detail without making the agent read whole source files.
+of a codebase. Agents start with the project's code map and follow folded
+directories into their maps. Compact stubs give them parameters and types, and
+`uncoded body` retrieves individual definitions from source.
 
 Read the [documentation](https://alimanfoo.github.io/uncoded/) for installation,
 configuration, command reference, and upgrades.

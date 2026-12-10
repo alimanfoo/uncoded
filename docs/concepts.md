@@ -145,13 +145,19 @@ own.
 
 ### Code map
 
-The **code map** is the file `.uncoded/code.yaml`. It holds the symbols of the
-Python files under the source roots as one tree: directories and files by their
-path relative to the project directory, each file's symbols beneath it, and each
-class's symbols beneath the class. It lists each file's and each class's symbols
-in the order that the Python file defines them, as a stub does, and a name
-defined more than once where it is first defined. A file with no symbols is left
-out.
+A **code map** is a YAML file that shows the indexed Python files beneath a
+directory. Keys give paths relative to that directory. Visible symbols nest
+under their file or class in source order. A name defined more than once appears
+where it is first defined. A file with no symbols is left out.
+
+A folded directory shows a count of all files it contains. A folded file or
+class shows a count of all symbols beneath it. Read a folded directory's map or
+the file's stub for a folded file or class.
+
+The project's code map lives at `.uncoded/code.yaml`. Each directory on the path
+from the project directory to an indexed Python file has a map under
+`.uncoded/code/`, at the directory's project-relative path with `.yaml`
+appended.
 
 ### Docs map
 
@@ -161,15 +167,8 @@ level. A key with a count is **folded**. The count covers all files beneath a
 folded directory or all headings beneath a folded file or heading. Read a folded
 directory's map or the Markdown file for a folded file or heading.
 
-Maps are at most 24,000 bytes. A map folds one key at a time until it fits. It
-starts with the deepest nesting inside files, then folds whole files, then
-directories. If the file listing is still too large, `./` counts files directly
-in the directory. If the folded subdirectories also exceed the budget, `./`
-counts both the files and the subdirectories directly in the directory. The
-header tells the agent to list the directory to find those entries.
-
-The project map lives at `.uncoded/docs.yaml`. Each directory on the path from
-the project directory to an indexed Markdown file has a map under
+The project's docs map lives at `.uncoded/docs.yaml`. Each directory on the path
+from the project directory to an indexed Markdown file has a map under
 `.uncoded/docs/`, at the directory's project-relative path with `.yaml`
 appended.
 
@@ -193,7 +192,8 @@ and decorators, so a type checker would misread it.
 
 ### Code index
 
-The **code index** is the code map and the stubs.
+The **code index** is the project's code map, the directory code maps, and the
+stubs.
 
 Replaces: "symbol index".
 
@@ -328,6 +328,14 @@ sits inside the project directory.
 
 The code index is built from the source roots, and the documentation index from
 the doc roots. Neither depends on the other.
+
+Code and docs maps are at most 24,000 bytes. A map folds one key at a time until
+it fits. It starts with the deepest nesting inside files, then folds whole
+files, then directories. If the file listing is still too large, `./` counts
+files directly in the directory. If the folded subdirectories also exceed the
+budget, `./` counts both the files and the subdirectories directly in the
+directory. The header tells the agent to list the directory to find those
+entries.
 
 Each uncoded skill belongs with one part of the index. `uncoded-code-navigation`
 and `uncoded-consistency-review` belong with the code index, and

@@ -11,6 +11,10 @@ symbols are classes, functions, methods, properties, `type` statements, and
 assignments in a module or class body. If it's a pattern, regex, or free-text
 phrase, use grep.**
 
+If the maps you have read leave you without a file for a symbol's name, search
+the code for its definition. Use the resulting file and name path with
+`uncoded body` or `uncoded refs`.
+
 This dispatch rule applies to every tool call where you find code, not just the
 first in the session. The pretrained reflex for "find X" is grep, and that
 reflex is wrong here. Reaching for `grep -rn 'def parse_config'` to read a
@@ -25,8 +29,8 @@ indexed tools don't.
 
 ## How to execute the rule
 
-The code index has two parts: a code map and per-file stubs. Start with the map
-and add detail only when the task needs it.
+The code index holds code maps and per-file stubs. Start with the project's map
+and add detail when the task needs it.
 
 **Step 1: Orient. Sync, then read the code map.** Run `uv run uncoded sync`, so
 that the map is current. Then, before answering the user and before any other
@@ -36,13 +40,20 @@ tool call:
 Read .uncoded/code.yaml
 ```
 
-This lists every symbol under the source roots: classes, functions, methods,
-properties, `type` statements and assignments, beneath the directories and files
-that hold them. Without it loaded, "find X" answers come from pretrained
-guesses. They reflect what a project like this probably contains, not what is
-actually here. Read it once, in full, at session start.
+Each code map is at most 24,000 bytes. The project's map lists every indexed
+symbol when they fit. In a larger project it shows the structure with counts
+where details are folded. If your tool truncates a map, read the rest by line
+range.
 
-**Step 2: Understand. Read the `.pyi` stub before any `.py` source.** Stub paths
+**Step 2: Zoom into relevant folds.** A key with a count is folded. Keys are
+relative to the directory the map describes. For a folded directory, read
+`.uncoded/code/<project-relative-directory>.yaml`. For example, `pkg/` in
+`.uncoded/code/src.yaml` leads to `.uncoded/code/src/pkg.yaml`. Repeat for each
+relevant fold. For a folded file or class, read the file's stub. If a map counts
+entries under `./`, list the directory to find them. Run `uv run uncoded sync`
+if a map or stub the index points to is missing.
+
+**Step 3: Understand. Read the `.pyi` stub before any `.py` source.** Stub paths
 mirror source paths under `.uncoded/code/`:
 
 ```text
@@ -53,18 +64,16 @@ tests/test_foo.py   →  .uncoded/code/tests/test_foo.pyi
 The stub contains imports, parameter names and annotations, return types, and
 the assignments in module and class bodies. It omits parameter defaults,
 decorators, docstrings, and function bodies. Read source when the task depends
-on an omitted detail or needs exact code. If no stub exists at the expected
-path, the file has no symbols indexed. In that narrow case, read source
-directly.
+on an omitted detail or needs exact code. Read source directly for a file
+without a stub after sync.
 
-**Step 3: Act.** Use `uncoded body` to read a symbol's definition. Use
+**Step 4: Act.** Use `uncoded body` to read a symbol's definition. Use
 `uncoded refs` to find every reference to a symbol. Use `Edit` (with
 `uncoded body`'s output as `old_string`) to change a symbol. Run both from the
-project directory, the directory that holds the uncoded configuration file. The
-map's paths are relative to that directory, so you can pass them to `--in`
-unchanged. Use the exact `relative_path` and `name_path` from the map. Use
-`ClassName/method` for a method and `function_name` for a top-level function.
-Per task:
+project directory, the directory that holds the uncoded configuration file. Give
+`--in` the project's relative path to the file. Use the exact name and
+capitalization shown in the map or stub. Use `ClassName/method` for a method and
+`function_name` for a top-level function. Per task:
 
 - **Read a symbol's definition.**
   `uv run uncoded body <name_path> --in <relative_path>` prints the symbol's
@@ -96,7 +105,7 @@ Per task:
   definition, or, for a property, within its setter or deleter. If the symbol is
   unused, `Edit` to remove it.
 
-**Step 4: Refresh.** After every modification to indexed Python source, run
+**Step 5: Refresh.** After every modification to indexed Python source, run
 `uv run uncoded sync` before the next code-navigation operation. The
 modification can change the code map and stubs. Run it too whenever you notice
 that something else has changed files, such as a pull, a checkout, or another
@@ -116,5 +125,5 @@ and grep stay correct:
   `uncoded body`.
 - The rare stub-less Python file that needs exploratory reading.
 
-The dispatch rule turns on the search term. A symbol name goes to the code
-index. A regex or free-text phrase goes to grep.
+Start with the code index for a symbol name. Use grep for a regex, a free-text
+phrase, or a symbol whose file you could not place from the maps you read.

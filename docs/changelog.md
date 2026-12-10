@@ -40,6 +40,10 @@ includes it. Each entry links the pull request that made the change.
   `.uncoded/code/`.
   [Remove the old index before syncing](upgrading.md#from-version-7-to-version-8).
   ([#460](https://github.com/alimanfoo/uncoded/pull/460))
+- Code maps fold classes, files and directories into counts to fit within 24,000
+  bytes. Directory code maps live beside the stubs under `.uncoded/code/`. Code
+  maps use LF line endings on every platform. The code navigation skill explains
+  how to follow folds. ([#461](https://github.com/alimanfoo/uncoded/pull/461))
 
 ## [7.0.0](https://github.com/alimanfoo/uncoded/releases/tag/v7.0.0) — 2026-12-10
 

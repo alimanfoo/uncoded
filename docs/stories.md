@@ -15,21 +15,21 @@ Agents read code imperfectly in two ways:
 - **They read more code than they need.** Everything an agent reads takes space
   in its context window. That is a failure of precision.
 
-uncoded aims to raise recall by giving the agent the code map at the start of
-its work. The code map lists every symbol under the source roots, so the agent
-does not have to guess what exists.
+uncoded aims to raise recall by giving the agent the project's code map at the
+start of its work. The map shows as much of the project's structure and symbols
+as fits. The agent follows relevant folds to learn more.
 
 uncoded aims to raise precision by letting the agent read in three steps, each
 more detailed than the last, and stop as soon as it knows enough:
 
-1. the code map, for every symbol's name and where it is;
+1. code maps, for the names and locations of files and symbols;
 2. a stub, for one Python file's imports and the signatures of its symbols;
 3. `uncoded body`, for one symbol's definition, exactly as it is in the file.
 
 The documentation index gives the agent an overview of Markdown under the doc
-roots. The project map shows files and headings that fit its byte budget. An
-agent can zoom into folded directories before opening the files it needs. The
-code index keeps one code map for the whole project.
+roots. The project's docs map shows files and headings that fit its byte budget.
+In both indexes the agent can zoom into folded directories before opening the
+files it needs.
 
 That uncoded raises recall and precision is a hypothesis. It has not yet been
 tested.
@@ -201,30 +201,31 @@ An agent starts work in the project. The lines in `AGENTS.md` or `CLAUDE.md`
 tell it to load the navigation skills, and it loads each of them once. Following
 them, it runs `uv run uncoded sync` before it reads either map, so that the
 index is current, whatever has changed since it was last written. It then reads
-the code map in full if the project has source roots, and the project's docs map
-at `.uncoded/docs.yaml` if it has doc roots.
+the project's code map at `.uncoded/code.yaml` if the project has source roots,
+and the project's docs map at `.uncoded/docs.yaml` if it has doc roots.
 
-The value to the agent is that it starts every session from a current index and
-a complete list of the project's symbols. That list is what gives it recall.
+The value to the agent is that it starts every session from a current overview
+and knows where to look for more detail.
 
 #### The agent answers a question about the code
 
-The agent needs to understand part of the code. It has the code map, so it does
-not guess what to search for. It picks the symbols whose names look relevant,
-and reads the stubs of the Python files that hold them. A stub shows the file's
+The agent needs to understand part of the code. It starts with the project's
+code map and follows relevant folded directories to their maps. It lists the
+directory if the map counts entries under `./`. For a folded file or class, or
+when it needs signatures, it reads the file's stub. A stub shows the file's
 imports, each class's bases, and each symbol's signature or annotation. It
 leaves out parameter defaults, decorators, docstrings and bodies, so when the
 agent needs those, it reads the definition.
 
 For a symbol it is confident it needs, the agent runs
 `uv run uncoded body <name path> --in <file>` from the project directory, taking
-the name path and the file from the code map. It gets the symbol's definition,
-exactly as it is in the file, in one call, and the command exits with status
-`0`. `uncoded body` prints whole lines, so when another statement shares a line
-with the definition, as in `x = 1; y = 2`, it prints that statement too. What
-uncoded prints is UTF-8 on every system, whatever encoding the system uses for
-its output, so a definition that holds `é` comes out exactly as it is in the
-file.
+the name path and the file from the map or stub. It gets the symbol's
+definition, exactly as it is in the file, in one call, and the command exits
+with status `0`. `uncoded body` prints whole lines, so when another statement
+shares a line with the definition, as in `x = 1; y = 2`, it prints that
+statement too. What uncoded prints is UTF-8 on every system, whatever encoding
+the system uses for its output, so a definition that holds `é` comes out exactly
+as it is in the file.
 
 The agent stops as soon as it knows enough, which is often after the code map or
 a stub.
@@ -240,11 +241,12 @@ Some things are not in the code map, and the agent reads the file for them:
 - anything that only exists when the code runs, since uncoded reads the code
   without running it.
 
-When the agent is searching for a pattern or a phrase, not for a symbol's name,
-it uses a text search such as `grep`, not the index.
+The agent uses text search for a pattern or phrase. It also searches for a
+symbol's definition when the maps it has read give it no file for the name. It
+can then use the file and name path with `uncoded body` or `uncoded refs`.
 
-The value to the agent is recall from the complete code map, and precision from
-reading a stub before a definition, and a definition only when it is needed.
+The value to the agent is recall from navigating the code maps and precision
+from reading a stub before retrieving the definitions it needs.
 
 #### The agent answers a question about the documentation
 
@@ -322,14 +324,15 @@ as it is.
 
 The developer asks an agent for a consistency review, or the agent's task calls
 for one. The agent loads `uncoded-consistency-review`, runs
-`uv run uncoded sync`, and reads the code map. It then looks for pairs of claims
-about the same concept that ought to agree but do not, such as two names for one
-thing, or a docstring that contradicts its function's signature. It reports only
-the disagreements it can support, quoting both claims.
+`uv run uncoded sync`, and reads the project's code map. It follows folds as its
+context allows, then looks for pairs of claims about the same concept that ought
+to agree but do not, such as two names for one thing, or a docstring that
+contradicts its function's signature. It reports only the disagreements it can
+support, quoting both claims.
 
 The value to the developer is that inconsistencies in the code's names and in
-the claims about its symbols are found by a systematic review of the whole code,
-not by chance.
+the claims about its symbols are found by a systematic review of the code the
+agent explores.
 
 ## User errors
 
@@ -422,7 +425,8 @@ symbol in the file. uncoded says either that it accepts only `name` or
 `Class/member`, or that the file has no symbol with that name path. It exits
 with status `1`.
 
-The agent looks the symbol up in the code map and tries again.
+The agent checks the name in the relevant code map or the file's stub and tries
+again.
 
 ### A command used wrongly
 
