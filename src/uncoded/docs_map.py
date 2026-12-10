@@ -6,7 +6,7 @@ from pathlib import Path
 
 from markdown_it import MarkdownIt
 
-from uncoded.map_tree import build_maps, nest_by_path
+from uncoded.map_tree import build_maps
 from uncoded.markers import GENERATED_MARKER
 from uncoded.read_helpers import failure_reason, root_files
 
@@ -108,6 +108,6 @@ def build_docs_index(
         doc_roots=doc_roots, project_directory=project_directory
     )
     project_map, maps = build_maps(
-        tree=nest_by_path(entries=files.items()), header=_MAP_HEADER, noun="heading"
+        entries=files.items(), header=_MAP_HEADER, noun="heading"
     )
     return project_map, maps, skipped

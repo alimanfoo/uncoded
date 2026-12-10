@@ -139,10 +139,10 @@ uv run uncoded check
 
 Runs the same pipeline as `sync` without changing files.
 
-| Status | Meaning                                                                                                         |
-| ------ | --------------------------------------------------------------------------------------------------------------- |
-| `0`    | All generated files are current.                                                                                |
-| `1`    | A file would be created, updated, or removed, the configuration is invalid, or a generated file cannot be read. |
+| Status | Meaning                                                                 |
+| ------ | ----------------------------------------------------------------------- |
+| `0`    | All generated files are current.                                        |
+| `1`    | A generated file would change, or uncoded could not complete the check. |
 
 The index is never committed, so in a fresh checkout `check` always reports it
 as stale. It is not a check for CI. See

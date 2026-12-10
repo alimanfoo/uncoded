@@ -111,8 +111,8 @@ The code skill still says to read `code.yaml` in full.
 
 ## 5. Code directory maps and zooming
 
-**Delivers.** `code_map.py` passes its tree to `map_tree`'s builder with the
-code header and the noun `symbol`. `cli._sync_code_index` writes `code.yaml`
+**Delivers.** `code_map.py` passes its file entries to `map_tree`'s builder with
+the code header and the noun `symbol`. `cli._sync_code_index` writes `code.yaml`
 with LF line endings and passes the directory maps and the stubs, merged, to
 `sync_directory` on `.uncoded/code/`. The writer takes the newline policy with
 each file, so directory maps use LF and stubs keep platform line endings in one

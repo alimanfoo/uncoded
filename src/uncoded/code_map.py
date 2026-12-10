@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from uncoded.extract import ClassSymbol, PythonFile, Symbol
-from uncoded.map_tree import build_maps, nest_by_path
+from uncoded.map_tree import build_maps
 from uncoded.markers import GENERATED_MARKER
 
 _CODE_MAP_HEADER = f"""\
@@ -40,10 +40,11 @@ def _file_entry(*, python_file: PythonFile) -> dict:
 
 def build_code_maps(*, python_files: list[PythonFile]) -> tuple[str, dict[Path, str]]:
     """Return the project's code map and directory code maps by output path."""
-    tree = nest_by_path(
+    return build_maps(
         entries=(
             (python_file.rel_path, _file_entry(python_file=python_file))
             for python_file in python_files
-        )
+        ),
+        header=_CODE_MAP_HEADER,
+        noun="symbol",
     )
-    return build_maps(tree=tree, header=_CODE_MAP_HEADER, noun="symbol")

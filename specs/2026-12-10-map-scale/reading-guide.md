@@ -8,15 +8,10 @@ read them.
 ## The big picture
 
 Both maps start from the same shape. Each file becomes a nested dict of what's
-inside it, symbols and their members for code, headings and their subheadings
-for docs, with `None` at the leaves. `nest_by_path` in `map_tree.py` hangs those
-file dicts under directory keys that end in `/`. By the time either map is
-built, a code tree and a docs tree look alike: directories, then files, then a
-nested tree of names inside each file.
-
-Both `code_map.py` and `docs_map.py` pass their trees to `build_maps` in
-`map_tree.py`, which folds each map independently until it fits 24,000 bytes.
-Each directory gets its own map under `.uncoded/code/` or `.uncoded/docs/`.
+inside it, with `None` at the leaves. `build_maps` in `map_tree.py` nests those
+file entries by path and folds each map independently until it fits 24,000
+bytes. Each directory gets its own map under `.uncoded/code/` or
+`.uncoded/docs/`.
 
 `cli.py` writes both. `_sync_code_index` writes `.uncoded/code.yaml`, and
 `_sync_documentation_index` writes `.uncoded/docs.yaml`. Both pass their
@@ -33,14 +28,12 @@ stub, the skills, then the constraints.
 Start with `src/uncoded/code_map.py`, which is short. `_file_entry` maps each
 symbol to `_members`, which gives a class's members as `{name: None}`, or `None`
 for a class with no members and for anything that isn't a class. A name defined
-twice in one body appears once, because it's a dict key. `build_code_maps` nests
-the file entries and supplies the code map header and the noun `symbol` to
-`build_maps`.
+twice in one body appears once, because it's a dict key. `build_code_maps` gives
+the file entries, the code map header and the noun `symbol` to `build_maps`.
 
-Then `src/uncoded/map_tree.py`: `nest_by_path` splits each project-relative path
-on `/` and nests the entry under `dir/` keys, and `_render_yaml_tree` dumps the
-dict with `None` rendered as empty, after a comment header. The shared renderer
-uses PyYAML without line wrapping.
+Then `src/uncoded/map_tree.py`. `build_maps` nests each entry under `dir/` keys,
+and `_render_yaml_tree` dumps the dict with `None` rendered as empty, after a
+comment header. The shared renderer uses PyYAML without line wrapping.
 
 In `src/uncoded/docs_map.py`, `_file_headings` builds the same kind of nested
 dict for a Markdown file. `build_docs_index` supplies the docs header and the

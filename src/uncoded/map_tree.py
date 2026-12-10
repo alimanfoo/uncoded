@@ -44,22 +44,6 @@ def _render_yaml_tree(*, header: str, mapping: dict) -> str:
     return header + "\n" + _dump(mapping=mapping)
 
 
-def nest_by_path(*, entries: Iterable[tuple[str, dict | None]]) -> dict:
-    """Nest each file's entry under keys for the directories that hold it.
-
-    ``entries`` pairs each file's path relative to the project directory, with
-    ``/`` separators, with its entry. Directory keys end with "/".
-    """
-    root: dict = {}
-    for rel_path, entry in entries:
-        *directories, file_name = rel_path.split("/")
-        node = root
-        for directory in directories:
-            node = node.setdefault(f"{directory}/", {})
-        node[file_name] = entry
-    return root
-
-
 type _KeyPath = tuple[str, ...]
 type _KeySizes = dict[str, tuple[int, int, bool]]
 
@@ -225,17 +209,27 @@ def _directories(*, entries: dict, path: Path) -> Iterator[tuple[Path, dict]]:
             yield from _directories(entries=children, path=path / name)
 
 
-def build_maps(*, tree: dict, header: str, noun: str) -> tuple[str, dict[Path, str]]:
+def build_maps(
+    *, entries: Iterable[tuple[str, dict | None]], header: str, noun: str
+) -> tuple[str, dict[Path, str]]:
     """Build a bounded map for the project and each of its directories.
 
-    The tree comes from ``nest_by_path`` and uses None at its leaves. The noun
-    names a single entry inside a file. Directory map paths are relative to the
-    maps' output directory.
+    Entries pair project-relative paths with nested names or None. Use forward
+    slashes in paths and None at the leaves. The noun names one entry inside a
+    file. Directory map paths are relative to the maps' output directory.
     """
+    tree: dict = {}
+    for rel_path, entry in entries:
+        *parents, file_name = rel_path.split("/")
+        node = tree
+        for parent in parents:
+            node = node.setdefault(f"{parent}/", {})
+        node[file_name] = entry
+
     key_sizes: _KeySizes = {}
     project = _bounded_map(tree=tree, header=header, noun=noun, key_sizes=key_sizes)
     directories = {
-        path: _bounded_map(tree=entries, header=header, noun=noun, key_sizes=key_sizes)
-        for path, entries in _directories(entries=tree, path=Path())
+        path: _bounded_map(tree=subtree, header=header, noun=noun, key_sizes=key_sizes)
+        for path, subtree in _directories(entries=tree, path=Path())
     }
     return project, directories

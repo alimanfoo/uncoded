@@ -251,12 +251,8 @@ def read_python_files(
     for py_file, rel_path in files:
         try:
             source = read_source_text(path=py_file)
-        except (OSError, UnicodeDecodeError, SyntaxError) as e:
-            skipped[rel_path] = failure_reason(error=e)
-            continue
-        try:
             python_file = _extract_python_file(source=source, rel_path=rel_path)
-        except SyntaxError as e:
+        except (OSError, UnicodeDecodeError, SyntaxError) as e:
             skipped[rel_path] = failure_reason(error=e)
             continue
         if python_file.symbols:
