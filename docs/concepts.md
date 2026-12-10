@@ -156,11 +156,10 @@ no symbols is left out.
 ### Docs map
 
 A **docs map** is a YAML file that shows the indexed Markdown files beneath a
-directory. Keys give paths relative to that directory. Each file shows its
-headings nested by level. A key with a count is **folded**. The count covers all
-files beneath a folded directory or all headings beneath a folded file or
-heading. Read a folded directory's map or the Markdown file for a folded file or
-heading.
+directory. Keys give paths relative to that directory. Visible headings nest by
+level. A key with a count is **folded**. The count covers all files beneath a
+folded directory or all headings beneath a folded file or heading. Read a folded
+directory's map or the Markdown file for a folded file or heading.
 
 Maps are at most 24,000 bytes. A map folds one key at a time until it fits. It
 starts with the deepest nesting inside files, then folds whole files, then

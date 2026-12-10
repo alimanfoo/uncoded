@@ -109,9 +109,8 @@ map:
   directory becomes a candidate once all its subdirectories are folded. This is
   today's bottom-up docs rule, except that it counts every entry showing under a
   directory, files and folded subdirectories alike, not only its files.
-- **The count** is the number of children showing directly under a node, which
-  is roughly the number of lines its fold removes. One measure serves every node
-  in both maps.
+- **Priority** uses the number of children showing directly under a node, which
+  is roughly the number of lines its fold removes.
 - **The running total** measures each key as it renders alone through the same
   YAML dumper. It adds two spaces per depth for each nonempty key line and
   accounts for any count. A long key with a value on a separate `:` line is an
