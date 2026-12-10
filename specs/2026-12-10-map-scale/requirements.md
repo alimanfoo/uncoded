@@ -135,7 +135,7 @@ loses a little, not every name or heading.
 Tests are code like any other. They don't get a special case, even though on
 uncoded itself they take up most of the map.
 
-Stubs stay as they are.
+Stubs stay as they are: what a stub shows doesn't change.
 
 This changes the layout of both maps and what both navigation skills tell the
 agent, so it's a major release. I'm happy with that, as I was for the docs map.
