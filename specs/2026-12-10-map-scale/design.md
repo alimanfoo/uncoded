@@ -113,11 +113,13 @@ map:
   is roughly the number of lines its fold removes. One measure serves every node
   in both maps.
 - **The running total** is the sum of each line as it renders: the key rendered
-  alone through the same YAML dumper, plus two spaces per depth in this map. A
-  fold replaces the node's lines with its own line carrying the count. The total
-  matches the rendered map to the byte on uncoded's maps. It overestimates only
-  where PyYAML writes a key over 128 characters with children as an explicit
-  `? key`, so a map that the total says fits does fit.
+  alone through the same YAML dumper, with or without its count, plus two spaces
+  per depth in this map on each line it renders to. A key over 128 characters
+  renders to two lines, `? key` and `:`. A fold replaces the node's lines with
+  its own line carrying the count. The total matches the rendered map to the
+  byte on uncoded's maps. It overestimates only where PyYAML writes a key over
+  128 characters with children as an explicit `? key`, so a map that the total
+  says fits does fit.
 - **Ties** go to the later key path: the sequence of keys from the map's
   directory down to the node, compared key by key. A class or heading is ordered
   by its file's path, then its keys within the file.
