@@ -256,8 +256,10 @@ more directories than that.
   needs folding to only ever shrink a map.
 - **`_remove_orphan_stubs` and `sync_stubs`' writing go.** Stubs are written by
   `sync_directory` with the code maps. Gains: one way to keep a mirrored
-  directory current, which closes #444. `sync` now removes any stray file under
-  `.uncoded/code/`, reversing `test_stray_non_pyi_file_not_removed`.
+  directory current, which closes #444. `sync` removes any stray file under
+  `.uncoded/stubs/` from stage 3 onward, and `.uncoded/code/` after the move.
+  Stage 3 keeps platform line endings for stubs. The shared writer refuses a
+  directory junction before walking its target.
 - **`yaml_tree.py` becomes `map_tree`.** Gains: one foundation module holds
   nesting, folding and rendering, so the two maps share every line of it.
 - **Upgrading.** `docs/upgrading.md` tells the developer to delete `.uncoded/`

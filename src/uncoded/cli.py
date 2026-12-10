@@ -26,7 +26,7 @@ from uncoded.read_helpers import failure_reason
 from uncoded.refs import TyError, find_refs
 from uncoded.resolver import NamePath, SymbolNotFoundError, UnsupportedNamePathError
 from uncoded.skill import SKILL_DIRECTORIES, agent_instructions, sync_skills
-from uncoded.stubs import sync_stubs
+from uncoded.stubs import render_stubs
 from uncoded.sync import FileSyncError, sync_directory, sync_file, sync_generated_file
 
 
@@ -55,8 +55,8 @@ def _sync_code_index(
 
     Reads the Python files under the resolved ``source_roots``, writes the
     namespace map, or removes it when there are no source roots, and writes
-    their stubs, removing every other stub. Returns the change count and the
-    paths skipped during indexing.
+    their stubs, removing orphan files from the stubs directory. Returns the
+    change count and the paths skipped during indexing.
     """
     python_files, skipped = read_python_files(
         source_roots=source_roots, project_directory=project_directory
@@ -73,11 +73,12 @@ def _sync_code_index(
         project_directory=project_directory,
         check=check,
     )
-    changes += sync_stubs(
-        python_files=python_files,
-        output_dir=Path(".uncoded/stubs"),
+    changes += sync_directory(
+        path=Path(".uncoded/stubs"),
+        files=render_stubs(python_files=python_files),
         project_directory=project_directory,
         check=check,
+        newline=None,
     )
     return changes, skipped
 
@@ -101,6 +102,7 @@ def _sync_documentation_index(
         files=directory_maps,
         project_directory=project_directory,
         check=check,
+        newline="\n",
     )
     return changes, skipped
 

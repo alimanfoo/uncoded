@@ -108,8 +108,12 @@ def sync_directory(
     files: Mapping[Path, str],
     project_directory: Path,
     check: bool,
+    newline: str | None,
 ) -> int:
-    """Sync files relative to an owned directory and remove its orphan files."""
+    """Sync files relative to an owned directory and remove its orphan files.
+
+    Pass ``newline`` through to :func:`sync_file` for each file.
+    """
     wanted = {path / name: content for name, content in files.items()}
     existing, orphans, blockers = _scan_directory(
         path=path, project_directory=project_directory, wanted=wanted.keys()
@@ -135,7 +139,7 @@ def sync_directory(
             content=content,
             project_directory=project_directory,
             check=check,
-            newline="\n",
+            newline=newline,
         )
     return changes
 

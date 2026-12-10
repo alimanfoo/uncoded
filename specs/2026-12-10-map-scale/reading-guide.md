@@ -20,12 +20,12 @@ passes its tree to `build_maps` in `map_tree.py`, which folds each map
 independently until it fits 24,000 bytes. Each directory gets its own map under
 `.uncoded/docs/`, so a folded directory always has a deeper map behind it.
 
-`cli.py` writes both. `_sync_code_index` writes the namespace map and hands the
-stubs to `stubs.py`. `_sync_documentation_index` writes `.uncoded/docs.yaml` and
-hands the directory maps to `sync_directory` in `sync.py`. What the agent does
-with all this is plain Markdown in the package: `code_navigation.md`,
-`doc_navigation.md` and `consistency_review.md`, which `skill.py` installs
-unchanged apart from front matter and the provenance marker.
+`cli.py` writes both. `_sync_code_index` writes the namespace map, and
+`_sync_documentation_index` writes `.uncoded/docs.yaml`. Both pass their
+mirrored files to `sync_directory` in `sync.py`. What the agent does with all
+this is plain Markdown in the package: `code_navigation.md`, `doc_navigation.md`
+and `consistency_review.md`, which `skill.py` installs unchanged apart from
+front matter and the provenance marker.
 
 Read in this order: the shared tree, the fold rule, map paths, writing, the
 stub, the skills, then the constraints.
@@ -81,8 +81,9 @@ case, reserving those suffixes for generated files.
 
 `DOCS_MAP_DIRECTORY` is the output directory that the CLI gives to
 `sync_directory`. When code maps use the same builder, their directory maps will
-go beside the stubs. `sync_stubs` currently places a stub at
-`Path(rel_path).with_suffix(".pyi")` under `.uncoded/stubs/`.
+go beside the stubs. `render_stubs` keys stubs by
+`Path(rel_path).with_suffix(".pyi")`, and the CLI writes them under
+`.uncoded/stubs/`.
 
 ## Writing the maps
 
@@ -90,25 +91,21 @@ Read `_sync_code_index` and `_sync_documentation_index` in `cli.py` side by
 side, then `sync_directory` in `sync.py`.
 
 `sync_directory` takes the directory it owns as an argument, so it isn't tied to
-docs. `_scan_directory` walks what's on disk bottom-up and sorts it into wanted
-files, orphans and blockers, which are directories sitting where a wanted file
-must go. It removes orphans through `remove_file`, which prunes directories it
-leaves empty. Then it removes blockers and writes each wanted file through
-`sync_file` with LF line endings. In check mode it reports and changes nothing.
-`_walk_directory` refuses a path with a symbolic link in it, and a link inside
-the directory counts as an orphan. Both rules are on the ledger.
+docs. `_scan_directory` walks what's on disk and lists wanted files, orphans and
+blockers, which are directories sitting where a wanted file must go. It removes
+orphans through `remove_file`, which prunes directories it leaves empty. Then it
+removes blockers from the bottom up and writes wanted files through `sync_file`.
+In check mode it reports and changes nothing. `_walk_directory` refuses
+directory junctions before it descends into them. It refuses a symbolic link in
+the output path and treats a symbolic link inside the directory as an orphan.
 
 The docs side writes `.uncoded/docs.yaml` with `newline="\n"`, and the earlier
 design says this keeps on-disk sizes equal on every platform. The code side
 writes `.uncoded/namespace.yaml` through `sync_generated_file` with no
-`newline`, so on Windows it gets CRLF. With no source roots, `_sync_code_index`
-removes the namespace map by passing `None`. The docs side clears its directory
-by passing `sync_directory` an empty mapping.
-
-Stubs are written by `sync_stubs` in `stubs.py`. `_remove_orphan_stubs` cleans
-up with its own walk. It removes only `.pyi` files, and
-`test_stray_non_pyi_file_not_removed` pins that. Issue #444 tracks moving stubs
-onto `sync_directory`.
+`newline`, so on Windows it gets CRLF. The directory writer also uses LF for
+docs maps and platform line endings for stubs. With no source roots,
+`_sync_code_index` removes the namespace map by passing `None`. Each index
+clears its directory by passing `sync_directory` an empty mapping.
 
 ## The stub, the level below a file
 
@@ -164,6 +161,3 @@ off, because 24,000 bytes isn't guaranteed to be under every tool's token limit.
 - **Line endings.** The namespace map is written with the platform's line
   endings, and the docs maps with LF. A byte budget on the namespace map would
   mean different things on Windows unless that changes.
-- **Two ways to sync a mirrored directory.** `sync_directory` for docs maps,
-  `_remove_orphan_stubs` for stubs (#444). A namespace directory map would add a
-  third user of one or the other.

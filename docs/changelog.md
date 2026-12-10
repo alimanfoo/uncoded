@@ -33,6 +33,9 @@ includes it. Each entry links the pull request that made the change.
   fold shows a count. Read the Markdown file for a folded heading or file and
   the directory's map for a folded directory.
   ([#457](https://github.com/alimanfoo/uncoded/pull/457))
+- `sync` removes any file under `.uncoded/stubs/` that the current code index
+  does not generate. Move files you want to keep out of that directory before
+  running `sync`. ([#459](https://github.com/alimanfoo/uncoded/pull/459))
 
 ## [7.0.0](https://github.com/alimanfoo/uncoded/releases/tag/v7.0.0) — 2026-12-10
 
