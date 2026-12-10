@@ -12,9 +12,9 @@ configuration, validates roots, and coordinates extraction and file writes.
 | `extract.py`       | Extracts the imports and symbols of parseable Python files, with their signatures and assignments.                                      |
 | `namespace_map.py` | Renders the Python hierarchy as YAML.                                                                                                   |
 | `stubs.py`         | Renders the imports, signatures, and assignments into a mirrored `.pyi` tree.                                                           |
-| `docs_map.py`      | Extracts Markdown headings and renders their hierarchy as YAML.                                                                         |
+| `docs_map.py`      | Extracts Markdown headings once and renders bounded docs maps for the project and its directories.                                      |
 | `skill.py`         | Writes navigation and consistency review skills to both agent directories.                                                              |
-| `sync.py`          | Writes and removes files only when needed; reports changes without writing in check mode.                                               |
+| `sync.py`          | Writes files, removes orphan directory maps, and reports changes without writing in check mode.                                         |
 
 The code index and the documentation index are independent. Removing every root
 of one kind removes that part of the index, and its skills, on the next sync.
@@ -54,6 +54,9 @@ contract places it in a layer.
 `sync` and `check` anchor all generated files at the configuration file's parent
 directory. Every configured root must remain inside that directory after
 resolving symbolic links.
+
+The directory-map writer requires an ordinary output directory and treats
+symbolic links inside `.uncoded/docs/` as orphan files.
 
 `body` and `refs` find the project directory in the same way, and resolve their
 `--in` paths from the current working directory. An `--in` file must also be

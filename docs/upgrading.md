@@ -13,6 +13,17 @@ To upgrade a project to a new release of uncoded:
 5. Run `uv run uncoded sync`, and commit `uv.lock` and every installed skill
    file that the command writes, rewrites or removes.
 
+## From version 6 to version 7
+
+Version 7 still writes the project's docs map at `.uncoded/docs.yaml`. Large
+maps can omit headings and display a folded directory with a file count.
+`.uncoded/docs/` holds the directory maps those folds point to.
+
+After upgrading, sync and commit the updated documentation navigation skill for
+both agent directories. Update any custom agent instructions that assume the
+project map always lists every file and heading. Tell agents to use the skill's
+workflow for following folds.
+
 ## From version 5 to version 6
 
 Version 6 supports projects that use uv and require Python 3.12 or later. It

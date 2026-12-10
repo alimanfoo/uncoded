@@ -10,24 +10,34 @@ description: Load once per session, before the first search or read of a codebas
 This codebase uses [uncoded](https://github.com/alimanfoo/uncoded) to maintain a
 documentation index.
 
-**Step 1: Orient. Sync, then read the docs map.** Run `uv run uncoded sync`, so
-that the map is current. Then, before answering the user and before any other
-tool call:
+## Orient
 
-```text
-Read .uncoded/docs.yaml
-```
+At session start, run `uv run uncoded sync` to refresh the documentation index.
+Read the project map at `.uncoded/docs.yaml` before answering the user and
+before any other tool call. Maps are capped at 24,000 bytes to fit typical
+reads. If your tool truncates a map, read the rest by line range.
 
-`.uncoded/docs.yaml` is the docs map: it lists every Markdown file and its
-heading hierarchy, for orientation. Read it once, in full, at session start.
+## Zoom into a folded directory
 
-**Step 2: Navigate.** Use `Read` or `grep` to navigate to a specific section
-identified in the map. Headings in the map are literal text, except for a suffix
-of the form `(N)`, which is not in the file. The suffix marks the Nth heading
-with the same text under one parent, so read the parent's section to find it.
+A directory shown with a file count is folded. To zoom in, use the map path
+named in the fold if it gives one. Otherwise read
+`.uncoded/docs/<project-relative-directory>.yaml`. For example, read
+`.uncoded/docs/docs/reference.yaml` for `docs/reference/`. Keys in that map are
+relative to `docs/reference/`. Repeat for relevant folds. A missing map means
+the directory has no indexed Markdown or the index is stale.
 
-**Step 3: Refresh.** After every modification to indexed Markdown, run
-`uv run uncoded sync` before the next documentation-navigation operation. The
-modification can change the docs map. Run it too whenever you notice that
-something else has changed files, such as a pull, a checkout, or another agent
-working in the same project.
+If the map counts files or subdirectories under `./`, list the directory or
+search it directly to find those entries.
+
+## Read or search the files
+
+Read the files you found. When their headings are shown, use them to find the
+relevant sections. A suffix of the form `(N)` marks the Nth heading with the
+same text under one parent. Search for the heading without the suffix in the
+parent's section. To find mentions of a name or answer a question spanning many
+directories, search across the Markdown files.
+
+## Refresh
+
+Run `uv run uncoded sync` before navigating again after editing indexed Markdown
+or noticing a change from a pull, checkout, or another agent.

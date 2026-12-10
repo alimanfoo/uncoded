@@ -1,9 +1,10 @@
 # Reading guide: the docs map
 
-This guide is for whoever designs the change in
+This guide records the code before the change in
 [requirements.md](requirements.md): letting an agent navigate a documentation
 collection too big for the docs map to be read in one go. It says what to read,
-in what order, and what you'll find.
+in what order, and what you'll find in that revision. See [design.md](design.md)
+for the implementation's map builder and sync path.
 
 ## The big picture
 

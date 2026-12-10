@@ -26,8 +26,10 @@ more detailed than the last, and stop as soon as it knows enough:
 2. a stub, for one Python file's imports and the signatures of its symbols;
 3. `uncoded body`, for one symbol's definition, exactly as it is in the file.
 
-The documentation index does the same for Markdown. The docs map gives every
-heading under the doc roots, and the agent reads only the sections it needs.
+The documentation index gives the agent an overview of Markdown under the doc
+roots. The project map shows files and headings that fit its byte budget. An
+agent can zoom into folded directories before opening the files it needs. The
+code index keeps one namespace map for the whole project.
 
 That uncoded raises recall and precision is a hypothesis. It has not yet been
 tested.
@@ -199,8 +201,8 @@ An agent starts work in the project. The lines in `AGENTS.md` or `CLAUDE.md`
 tell it to load the navigation skills, and it loads each of them once. Following
 them, it runs `uv run uncoded sync` before it reads either map, so that the
 index is current, whatever has changed since it was last written. It then reads
-in full the namespace map, if the project has source roots, and the docs map, if
-it has doc roots.
+the namespace map in full if the project has source roots, and the project's
+docs map at `.uncoded/docs.yaml` if it has doc roots.
 
 The value to the agent is that it starts every session from a current index and
 a complete list of the project's symbols. That list is what gives it recall.
@@ -247,25 +249,27 @@ needed.
 
 #### The agent answers a question about the documentation
 
-The agent needs to know what the documentation says about a topic. It reads the
-docs map, which gives every Markdown file under the doc roots, and each file's
-headings, nested by level, with their exact text. The agent picks the heading it
-wants, finds it in the file with its own tools, such as `grep` or reading the
-file, and reads the section under it.
+The agent needs to know what the documentation says about a topic. It starts
+with the project's docs map. When a directory with a file count looks relevant,
+the agent reads its map under `.uncoded/docs/`, using the path in the fold when
+given, and follows relevant folds until it finds the files it needs. If the map
+counts files or subdirectories under `./`, the agent lists or searches the
+directory itself.
 
 Two headings with the same text under the same parent heading appear in the docs
 map as, for example, "Usage" and "Usage (2)". For "Usage (2)", the agent reads
 the section under the second heading called "Usage" under that parent.
 
-The docs map leaves out headings that are underlined, empty, or inside a fenced
-code block, and lists a file with no headings without any. For those, the agent
-reads the file.
+The docs maps index the text of nonempty ATX headings outside fenced code
+blocks. A map can omit all headings to fit its size budget, and says so in its
+header. The agent reads a file directly when its headings are unavailable.
 
 uncoded has no command that prints a section. The agent's own tools find a
 heading and read the section under it just as well.
 
-The value to the agent is the same as for code. It sees every heading before it
-reads anything, and it reads only the sections it needs.
+The agent can find relevant files without guessing names or reading the whole
+collection. For a question that spans directories, it can search the Markdown
+files across the collection.
 
 #### The agent edits a symbol's definition
 
