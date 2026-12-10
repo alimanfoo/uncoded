@@ -1,8 +1,8 @@
 """Generate a YAML namespace map from extracted symbols."""
 
 from uncoded.extract import ClassSymbol, PythonFile, Symbol
+from uncoded.map_tree import nest_by_path, render_yaml_tree
 from uncoded.markers import GENERATED_MARKER
-from uncoded.yaml_tree import nest_by_path, render_yaml_tree
 
 _NAMESPACE_HEADER = f"""\
 # Namespace map of this codebase, for agent navigation.

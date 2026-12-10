@@ -9,8 +9,8 @@ how to read them.
 
 Both maps start from the same shape. Each file becomes a nested dict of what's
 inside it, symbols and their members for code, headings and their subheadings
-for docs, with `None` at the leaves. `nest_by_path` in `yaml_tree.py` hangs
-those file dicts under directory keys that end in `/`. By the time either map is
+for docs, with `None` at the leaves. `nest_by_path` in `map_tree.py` hangs those
+file dicts under directory keys that end in `/`. By the time either map is
 built, a code tree and a docs tree look alike: directories, then files, then a
 nested tree of names inside each file.
 
@@ -41,9 +41,9 @@ defined twice in one body appears once, because it's a dict key.
 `render_namespace_map` renders them under `_NAMESPACE_HEADER` with
 `render_yaml_tree`.
 
-Then `src/uncoded/yaml_tree.py`: `nest_by_path` splits each project-relative
-path on `/` and nests the entry under `dir/` keys, and `render_yaml_tree` dumps
-the dict with `None` rendered as empty, after a comment header. Its `width`
+Then `src/uncoded/map_tree.py`: `nest_by_path` splits each project-relative path
+on `/` and nests the entry under `dir/` keys, and `render_yaml_tree` dumps the
+dict with `None` rendered as empty, after a comment header. Its `width`
 parameter is `None` for complete maps, which leaves PyYAML's default line width.
 Reduced docs maps pass `sys.maxsize`, so they're never wrapped.
 
@@ -161,7 +161,7 @@ tool's token limit. `consistency_review.md` reads the namespace map in full.
 - **Import layers.** In `pyproject.toml`, `namespace_map` and `docs_map` are
   both in the middle layer, and `docs/architecture.md` says no middle-layer
   module imports another. Fold code shared by the two maps has to live in the
-  foundation, in `yaml_tree.py` or a new module. The contract is
+  foundation, in `map_tree.py` or a new module. The contract is
   `exhaustive = true`, so a new module fails until it's placed in a layer.
 - **Special cases.** A conditional that names a situation rather than applying a
   rule needs an entry with its cause in `docs/special-cases.md`.

@@ -70,7 +70,7 @@ containers = ["uncoded"]
 layers = [
     "cli",
     "namespace_map | stubs | docs_map | skill | body | refs",
-    "ast_helpers : config : extract : markers : read_helpers : resolver : sync : yaml_tree",
+    "ast_helpers : config : extract : markers : read_helpers : resolver : sync : map_tree",
 ]
 exhaustive = true
 

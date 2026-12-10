@@ -12,9 +12,9 @@ from typing import TYPE_CHECKING
 
 from markdown_it import MarkdownIt
 
+from uncoded.map_tree import nest_by_path, render_yaml_tree
 from uncoded.markers import GENERATED_MARKER
 from uncoded.read_helpers import failure_reason, root_files
-from uncoded.yaml_tree import nest_by_path, render_yaml_tree
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
