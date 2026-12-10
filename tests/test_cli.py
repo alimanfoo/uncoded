@@ -1725,6 +1725,25 @@ class TestSyncDocRoots:
         assert keep.read_text(encoding="utf-8") == "keep"
         assert not (unrelated / "docs.yaml").exists()
 
+    @pytest.mark.parametrize("command", ["check", "sync"])
+    @pytest.mark.parametrize("junction_path", [".uncoded/docs", ".uncoded/docs/docs"])
+    def test_refuses_to_follow_a_directory_junction(
+        self, *, tmp_path, monkeypatch, capsys, command, junction_path
+    ):
+        _init_doc_project(tmp_path=tmp_path, monkeypatch=monkeypatch)
+        junction = tmp_path.resolve() / junction_path
+        junction.mkdir(parents=True)
+        # Stand in for the junction with a directory Path.walk would visit.
+        monkeypatch.setattr(Path, "is_junction", lambda path: path == junction)
+        keep = junction / "keep.txt"
+        keep.write_text("keep", encoding="utf-8")
+
+        assert _run(monkeypatch=monkeypatch, arguments=[command]) == 1
+        assert capsys.readouterr().err == (
+            f"Error: cannot scan {junction_path}: directory junction in path\n"
+        )
+        assert keep.read_text(encoding="utf-8") == "keep"
+
     def test_replaces_linked_orphan_map_entries(self, *, tmp_path, monkeypatch):
         _init_doc_project(
             tmp_path=tmp_path, monkeypatch=monkeypatch, doc_roots=("docs/topic",)

@@ -119,7 +119,7 @@ def sync_directory(
         for orphan in sorted(orphans)
     )
     if not check:
-        for blocker in blockers:
+        for blocker in reversed(blockers):
             with (
                 _naming_failure(action="remove", path=blocker),
                 suppress(FileNotFoundError),
@@ -162,23 +162,35 @@ def _scan_directory(
 def _walk_directory(
     *, path: Path, project_directory: Path
 ) -> Generator[tuple[Path, list[str]]]:
-    """Walk an owned directory bottom-up, with links listed as files."""
-    if any((project_directory / part).is_symlink() for part in (path, *path.parents)):
-        raise FileSyncError(f"cannot scan {path.as_posix()}: symbolic link in path")
-
+    """Walk an owned directory, inspecting subdirectories before descending."""
     directory = project_directory / path
     errors: list[OSError] = []
     with _naming_failure(action="scan", path=path):
+        for part in (path, *path.parents):
+            _check_scan_path(path=part, project_directory=project_directory)
         try:
             directory.stat()
         except FileNotFoundError:
             return
-        for current, _children, names in directory.walk(
-            top_down=False, on_error=errors.append
-        ):
-            yield current.relative_to(project_directory), names
+        for current, children, names in directory.walk(on_error=errors.append):
+            relative = current.relative_to(project_directory)
+            for child in children:
+                _check_scan_path(
+                    path=relative / child, project_directory=project_directory
+                )
+            yield relative, names
         if errors:
             raise errors[0]
+
+
+def _check_scan_path(*, path: Path, project_directory: Path) -> None:
+    target = project_directory / path
+    if target.is_symlink():
+        raise FileSyncError(f"cannot scan {path.as_posix()}: symbolic link in path")
+    if target.is_junction():
+        raise FileSyncError(
+            f"cannot scan {path.as_posix()}: directory junction in path"
+        )
 
 
 def remove_file(
