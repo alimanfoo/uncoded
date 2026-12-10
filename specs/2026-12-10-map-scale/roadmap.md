@@ -68,11 +68,11 @@ once reserved directories are skipped.
 **Delivers.** `sync_stubs` and `_remove_orphan_stubs` go. `stubs.py` returns
 `{path: stub}`, and `cli._sync_code_index` passes it to `sync_directory` on
 `.uncoded/stubs/`, or an empty mapping when there are no source roots. This
-closes issue 444 (#444). `sync` now removes any stray file under
-`.uncoded/stubs/`, not only `.pyi` files, and the symbolic link rules of
-`sync_directory` apply there. `docs/architecture.md` follows: `stubs.py` only
-renders, and the link rule in "Path boundary" covers the stubs directory too.
-The changelog gets an entry for the stray-file removal.
+closes #444. `sync` now removes any stray file under `.uncoded/stubs/`, not only
+`.pyi` files, and the symbolic link rules of `sync_directory` apply there.
+`docs/architecture.md` follows: `stubs.py` only renders, and the link rule in
+"Path boundary" covers the stubs directory too. The changelog gets an entry for
+the stray-file removal.
 
 **Done when.** The suite passes, with `TestSyncStubs*` in `tests/test_stubs.py`
 rewritten around rendering and the CLI, `test_stray_non_pyi_file_not_removed`
