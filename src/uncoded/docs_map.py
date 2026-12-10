@@ -5,7 +5,6 @@ from __future__ import annotations
 from bisect import bisect_left
 from dataclasses import dataclass
 from functools import cached_property
-from hashlib import sha256
 from heapq import heapify, heappop, heappush
 from pathlib import Path
 from sys import maxsize
@@ -14,14 +13,13 @@ from typing import TYPE_CHECKING
 from markdown_it import MarkdownIt
 
 from uncoded.markers import GENERATED_MARKER
-from uncoded.read_helpers import SkippedFile, failure_reason, root_files
+from uncoded.read_helpers import failure_reason, root_files
 from uncoded.yaml_tree import nest_by_path, render_yaml_tree
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
 _MAP_BUDGET = 24_000
-_MAP_SUFFIX = ".yaml"
 DOCS_MAP_DIRECTORY = Path(".uncoded/docs")
 _MAP_HEADER = f"""\
 # Docs map for agent orientation. Keys are relative to this map's directory.
@@ -35,8 +33,8 @@ _HEADINGS_HEADER = """\
 """
 _FILES_HEADER = """\
 # Headings are left out. Read the Markdown files to see them.
-# A directory with a file count is folded. Use its map path if shown,
-# or find the map under .uncoded/docs/.
+# A directory with a file count is folded. Its map is under .uncoded/docs/
+# at the directory's project-relative path with .yaml appended.
 """
 _DIRECT_FILES_HEADER = """\
 # ./ counts entries directly in this directory. List the directory to find them.
@@ -76,17 +74,17 @@ def _collapse_empty(*, mapping: dict) -> dict | None:
 
 def _read_doc_files(
     *, doc_roots: list[Path], project_directory: Path
-) -> tuple[dict[str, dict | None], list[SkippedFile]]:
+) -> tuple[dict[str, dict | None], dict[str, str]]:
     """Read each file's headings once, in project-relative path order."""
     files: dict[str, dict | None] = {}
-    skipped: list[SkippedFile] = []
-    for md_file, rel_path in root_files(
+    markdown_files, skipped = root_files(
         roots=doc_roots, pattern="*.md", project_directory=project_directory
-    ):
+    )
+    for md_file, rel_path in markdown_files:
         try:
             text = md_file.read_text(encoding="utf-8-sig")
         except (UnicodeDecodeError, OSError) as e:
-            skipped.append(SkippedFile(path=rel_path, reason=failure_reason(error=e)))
+            skipped[rel_path] = failure_reason(error=e)
             continue
         files[rel_path] = _file_headings(text=text)
     return files, skipped
@@ -129,19 +127,8 @@ class _Directory:
         return len(self.entries) - len(self.children)
 
     @cached_property
-    def map_path(self) -> Path:
-        return _map_path(directory=self.path)
-
-    @cached_property
-    def has_escaped_path(self) -> bool:
-        return self.map_path.as_posix() != self.path[:-1] + _MAP_SUFFIX
-
-    @cached_property
     def fold_value(self) -> str:
-        count = _count(count=self.file_count, singular="file", plural="files")
-        if self.has_escaped_path:
-            return f"{count}, map {(DOCS_MAP_DIRECTORY / self.map_path).as_posix()}"
-        return count
+        return _count(count=self.file_count, singular="file", plural="files")
 
 
 def _minimum_heading_bytes(*, headings: dict | None) -> int:
@@ -243,6 +230,9 @@ def _fits(*, content: str) -> bool:
 
 
 def _first_fitting_fold(*, directory: _Directory, all_folded: str) -> str | None:
+    if not _fits(content=all_folded):
+        return None
+
     order = list(_fold_order(directory=directory))
 
     def render_prefix(*, count: int) -> str:
@@ -252,25 +242,13 @@ def _first_fitting_fold(*, directory: _Directory, all_folded: str) -> str | None
             )
         )
 
-    # Path-bearing folds can increase the size. Search each monotone span.
-    ends = [
-        index for index, child in enumerate(order) if index and child.has_escaped_path
-    ]
-    start = 1
-    for end in [*ends, len(order)]:
-        last = all_folded if end == len(order) else render_prefix(count=end)
-        if _fits(content=last):
-            prefixes = range(start, end)
-            first = bisect_left(
-                prefixes,
-                True,
-                key=lambda count: _fits(content=render_prefix(count=count)),
-            )
-            return (
-                render_prefix(count=prefixes[first]) if first < len(prefixes) else last
-            )
-        start = end + 1
-    return None
+    prefixes = range(1, len(order))
+    first = bisect_left(
+        prefixes,
+        True,
+        key=lambda count: _fits(content=render_prefix(count=count)),
+    )
+    return render_prefix(count=prefixes[first]) if first < len(prefixes) else all_folded
 
 
 def _counted_map(*, direct_files: int, children: dict[str, str]) -> str:
@@ -312,34 +290,18 @@ def _bounded_map(*, directory: _Directory) -> str:
     return _counted_map(direct_files=directory.direct_files, children=folded_children)
 
 
-def _map_stem(*, name: str) -> str:
-    encoded = name.encode("utf-8", errors="surrogatepass")
-    if (
-        name.startswith("~")
-        or name.lower().endswith(_MAP_SUFFIX)
-        or len(encoded) > 255 - len(_MAP_SUFFIX)
-    ):
-        return "~" + sha256(encoded).hexdigest()
-    return name
-
-
-def _map_path(*, directory: str) -> Path:
-    *parents, name = (_map_stem(name=part) for part in directory[:-1].split("/"))
-    return Path(*parents, name + _MAP_SUFFIX)
-
-
 def build_docs_index(
     *, doc_roots: list[Path], project_directory: Path
-) -> tuple[str | None, dict[Path, str], list[SkippedFile]]:
-    """Return the project's map, directory maps by output path, and skipped files."""
+) -> tuple[str | None, dict[Path, str], dict[str, str]]:
+    """Return the project's map, directory maps by output path, and skipped paths."""
     if not doc_roots:
-        return None, {}, []
+        return None, {}, {}
     files, skipped = _read_doc_files(
         doc_roots=doc_roots, project_directory=project_directory
     )
     root = _directory(path="", entries=nest_by_path(entries=files.items()))
     maps = {
-        directory.map_path: _bounded_map(directory=directory)
+        Path(directory.path[:-1] + ".yaml"): _bounded_map(directory=directory)
         for child in root.children.values()
         for directory in _directories(directory=child)
     }

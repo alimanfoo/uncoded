@@ -166,9 +166,9 @@ read_helpers.root_files: skips paths with a .yaml or .pyi directory, reports the
 - **`read_helpers.root_files`** skips any file whose project-relative path has a
   directory component ending in `.yaml` or `.pyi`, in any case. It returns the
   outermost such directory as skipped, once, with the reason "its name ends in
-  .yaml or .pyi, which the index reserves". Both readers pass these up, and
-  `_warn_skipped` reports them with the files that couldn't be read, dropping a
-  skip that both readers report, and counting each skipped path once. A map
+  .yaml or .pyi, which the index reserves". Both readers return a dictionary of
+  paths to reasons, including files they couldn't read or parse. `_sync` merges
+  the dictionaries so `_warn_skipped` reports and counts each path once. A map
   can't clash with a stub, because a map is `X.yaml` for a directory `X` and a
   stub is `Y.pyi` for a file `Y.py`.
 - The import-linter contract renames `namespace_map` to `code_map` and
@@ -251,8 +251,8 @@ more directories than that.
   clause, and the only folds that could grow a map are gone. It costs a project
   with such a directory those files until it is renamed. A directory name over
   250 bytes, which `_map_stem` hashed, now makes `sync` stop with a one-line
-  error naming the map it can't write. That's the story for a generated file
-  that can't be written, and nothing more is built for it.
+  error naming the map on a file system with a 255-byte filename limit. The
+  ordinary error handling for a generated file covers this.
 - **The binary search goes.** `_first_fitting_fold` and its splitting into spans
   are replaced by a single walk with a running total. Gains: the rule no longer
   needs folding to only ever shrink a map.
@@ -287,8 +287,8 @@ more directories than that.
     `test_folds_eligible_directory_with_most_direct_files_then_later_path`. A
     file whose headings fold now shows a count, such as `x.md: 1 heading`, where
     today it's a bare key.
-  - `test_uses_distinct_paths_for_maps_and_hashed_directories` in `test_cli.py`,
-    which now expects the skip warning.
+  - `test_skips_reserved_ancestor_of_a_doc_root` in `test_cli.py` replaces the
+    hash collision test. It checks the warning and plain map paths.
   - Every `TestSyncStubs*` class in `test_stubs.py`, which go with `sync_stubs`.
   - The tests in `test_cli.py` that pin the order of printed lines.
     `sync_directory` removes orphans before it writes.

@@ -1,4 +1,3 @@
-from hashlib import sha256
 from pathlib import Path
 
 import yaml
@@ -169,7 +168,7 @@ class TestReadDocFiles:
             doc_roots=[tmp_path / "docs"], project_directory=tmp_path
         )
         assert list(results) == ["docs/guide/good.md"]
-        assert [s.path for s in skipped] == ["docs/guide/bad.md"]
+        assert list(skipped) == ["docs/guide/bad.md"]
 
     def test_skips_unreadable_file_with_reason(self, *, tmp_path):
         # A directory whose name ends in .md cannot be read as a file. The
@@ -180,9 +179,9 @@ class TestReadDocFiles:
             doc_roots=[tmp_path / "docs"], project_directory=tmp_path
         )
         assert results == {}
-        assert [s.path for s in skipped] == ["docs/notes.md"]
-        assert skipped[0].reason
-        assert str(tmp_path) not in skipped[0].reason
+        assert list(skipped) == ["docs/notes.md"]
+        assert skipped["docs/notes.md"]
+        assert str(tmp_path) not in skipped["docs/notes.md"]
 
     def test_single_file_root_unreadable_is_skipped(self, *, tmp_path):
         # When the single-file root itself is unreadable, nothing is read and
@@ -192,7 +191,7 @@ class TestReadDocFiles:
         bad.write_bytes(b"\xff\xfe not utf-8")
         results, skipped = _read_doc_files(doc_roots=[bad], project_directory=tmp_path)
         assert results == {}
-        assert [s.path for s in skipped] == ["docs/bad.md"]
+        assert list(skipped) == ["docs/bad.md"]
 
     def test_bom_prefixed_file_heading_appears(self, *, tmp_path):
         # A UTF-8 BOM before the first heading must not suppress it.
@@ -321,44 +320,6 @@ class TestBuildDocsIndex:
         assert len(yaml.safe_load(maps[Path("z.yaml")])) == 2
         assert len(yaml.safe_load(maps[Path("b/nested.yaml")])) == 2
 
-    def test_fold_names_its_map_when_its_own_component_is_escaped(
-        self, *, tmp_path, monkeypatch
-    ):
-        monkeypatch.setattr(docs_map, "_MAP_BUDGET", 500)
-        files = {f"weird.yaml/ref-{'x' * 76}-{index:02}.md": "" for index in range(4)}
-        project_map, maps = _build_index(tmp_path=tmp_path, files=files)
-        escaped = "~" + sha256(b"weird.yaml").hexdigest()
-        assert yaml.safe_load(project_map) == {
-            "weird.yaml/": f"4 files, map .uncoded/docs/{escaped}.yaml"
-        }
-        assert Path(f"{escaped}.yaml") in maps
-
-    def test_fold_names_its_map_when_an_ancestor_is_escaped(
-        self, *, tmp_path, monkeypatch
-    ):
-        monkeypatch.setattr(docs_map, "_MAP_BUDGET", 500)
-        files = {
-            f"weird.yaml/topic/ref-{'x' * 76}-{index:02}.md": "" for index in range(4)
-        }
-        project_map, maps = _build_index(tmp_path=tmp_path, files=files)
-        escaped = "~" + sha256(b"weird.yaml").hexdigest()
-        folded = {"topic/": f"4 files, map .uncoded/docs/{escaped}/topic.yaml"}
-        assert yaml.safe_load(project_map) == {"weird.yaml/": folded}
-        assert yaml.safe_load(maps[Path(f"{escaped}.yaml")]) == folded
-        assert Path(f"{escaped}/topic.yaml") in maps
-
-    def test_finds_a_fitting_fold_before_a_path_makes_the_map_too_large(
-        self, *, tmp_path, monkeypatch
-    ):
-        monkeypatch.setattr(docs_map, "_MAP_BUDGET", 460)
-        files = {f"z/long-{'x' * 60}-{index}.md": "" for index in range(2)}
-        files["a.yaml/t.md"] = ""
-        project_map, _maps = _build_index(tmp_path=tmp_path, files=files)
-        assert yaml.safe_load(project_map) == {
-            "a.yaml/": {"t.md": None},
-            "z/": "2 files",
-        }
-
     def test_counts_direct_files_and_keeps_zoomable_children(self, *, tmp_path):
         files = {
             f"docs/reference-{'x' * 100}-{index:03}.md": "# Entry"
@@ -380,7 +341,7 @@ class TestBuildDocsIndex:
     def test_counts_files_and_subdirectories_when_folds_exceed_budget(
         self, *, tmp_path, monkeypatch
     ):
-        monkeypatch.setattr(docs_map, "_MAP_BUDGET", 460)
+        monkeypatch.setattr(docs_map, "_MAP_BUDGET", 500)
         files = {f"section-{index:03}/page.md": "# Page" for index in range(20)}
         files["readme.md"] = "# Read me"
         project_map, maps = _build_index(tmp_path=tmp_path, files=files)

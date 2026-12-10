@@ -10,7 +10,6 @@ import os
 import subprocess
 import sys
 import textwrap
-from hashlib import sha256
 from pathlib import Path
 from unittest import mock
 
@@ -220,7 +219,7 @@ class TestSyncApplyMode:
             "warning: skipping src/broken.py: SyntaxError at line 1: invalid syntax"
         )
         assert err_lines[1].startswith("warning: skipping docs/bad.md: ")
-        assert err_lines[2] == "warning: skipped 2 file(s)"
+        assert err_lines[2] == "warning: skipped 2 path(s)"
         assert (tmp_path / ".uncoded" / "stubs" / "src" / "good.pyi").exists()
 
     @pytest.mark.parametrize(("contents", "reason"), _ENCODING_ERRORS)
@@ -234,7 +233,7 @@ class TestSyncApplyMode:
 
         assert capsys.readouterr().err == (
             f"warning: skipping src/bad.py: SyntaxError: {reason}\n"
-            "warning: skipped 1 file(s)\n"
+            "warning: skipped 1 path(s)\n"
         )
 
     def test_overlapping_source_roots_skip_a_file_once(
@@ -255,7 +254,7 @@ class TestSyncApplyMode:
         err_lines = capsys.readouterr().err.splitlines()
         assert err_lines == [
             "warning: skipping src/pkg/bad.py: SyntaxError at line 1: invalid syntax",
-            "warning: skipped 1 file(s)",
+            "warning: skipped 1 path(s)",
         ]
         assert (tmp_path / ".uncoded" / "stubs" / "src" / "pkg" / "good.pyi").exists()
 
@@ -270,8 +269,44 @@ class TestSyncApplyMode:
         assert _run(monkeypatch=monkeypatch, arguments=["check"]) == 0
 
         captured = capsys.readouterr()
-        assert captured.err.splitlines()[-1] == "warning: skipped 1 file(s)"
+        assert captured.err.splitlines()[-1] == "warning: skipped 1 path(s)"
         assert captured.out == "Generated files are current.\n"
+
+    def test_reports_outermost_reserved_directory_once_across_both_indexes(
+        self, *, tmp_path, monkeypatch, capsys
+    ):
+        (tmp_path / "pyproject.toml").write_text(
+            '[tool.uncoded]\nsource-roots = ["src", "src/cache.pYi/old.yaml"]\n'
+            'doc-roots = ["src", "src/cache.pYi/old.yaml/guide.md"]\n',
+            encoding="utf-8",
+        )
+        reserved = tmp_path / "src/cache.pYi/old.yaml"
+        reserved.mkdir(parents=True)
+        (reserved / "example.py").write_text("from_cache = 1\n", encoding="utf-8")
+        (reserved / "guide.md").write_text("# From cache\n", encoding="utf-8")
+        (tmp_path / "src/example.py").write_text("current = 1\n", encoding="utf-8")
+        (tmp_path / "src/guide.yaml.md").write_text("# Current\n", encoding="utf-8")
+        monkeypatch.chdir(tmp_path)
+
+        warnings = [
+            "warning: skipping src/cache.pYi: its name ends in .yaml or .pyi, "
+            "which the index reserves",
+            "warning: skipped 1 path(s)",
+        ]
+        for command in ("sync", "check"):
+            assert _run(monkeypatch=monkeypatch, arguments=[command]) == 0
+            assert capsys.readouterr().err.splitlines() == warnings
+
+        index = tmp_path / ".uncoded"
+        assert yaml.safe_load((index / "namespace.yaml").read_bytes()) == {
+            "src/": {"example.py": {"current": None}}
+        }
+        assert sorted(path.name for path in (index / "stubs").rglob("*.pyi")) == [
+            "example.pyi"
+        ]
+        assert yaml.safe_load((index / "docs.yaml").read_bytes()) == {
+            "src/": {"guide.yaml.md": {"Current": None}}
+        }
 
     def test_no_count_when_nothing_is_skipped(self, *, tmp_path, monkeypatch, capsys):
         _init_source_project(tmp_path=tmp_path, monkeypatch=monkeypatch)
@@ -1546,23 +1581,28 @@ class TestSyncDocRoots:
         assert len(zoom.read_bytes()) <= 24_000
         assert _run(monkeypatch=monkeypatch, arguments=["check"]) == 0
 
-    def test_uses_distinct_paths_for_maps_and_hashed_directories(
-        self, *, tmp_path, monkeypatch
+    def test_skips_reserved_ancestor_of_a_doc_root(
+        self, *, tmp_path, monkeypatch, capsys
     ):
-        hashed = "~" + sha256(b"notes.yaml").hexdigest()
         _init_doc_project(
             tmp_path=tmp_path,
             monkeypatch=monkeypatch,
-            doc_roots=("notes", "notes.yaml/part", hashed),
+            doc_roots=("notes", "notes.YaML/part", "~notes/reference"),
         )
 
         assert _run(monkeypatch=monkeypatch, arguments=["sync"]) == 0
+        assert capsys.readouterr().err.splitlines() == [
+            "warning: skipping notes.YaML: its name ends in .yaml or .pyi, "
+            "which the index reserves",
+            "warning: skipped 1 path(s)",
+        ]
         maps = tmp_path / ".uncoded/docs"
-        assert (maps / "notes.yaml").is_file()
-        assert (maps / f"{hashed}.yaml").is_file()
-        assert (maps / hashed / "part.yaml").is_file()
-        escaped = "~" + sha256(hashed.encode("utf-8")).hexdigest()
-        assert yaml.safe_load((maps / f"{escaped}.yaml").read_bytes()) == {
+        assert {path.relative_to(maps).as_posix() for path in maps.rglob("*.yaml")} == {
+            "notes.yaml",
+            "~notes.yaml",
+            "~notes/reference.yaml",
+        }
+        assert yaml.safe_load((maps / "~notes/reference.yaml").read_bytes()) == {
             "guide.md": {"Guide": {"Setup": None}}
         }
 

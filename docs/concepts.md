@@ -125,19 +125,22 @@ code block. uncoded does not index setext headings, which are underlined.
 A **root** is a directory or file at the top of a part of a project that uncoded
 indexes. The `source-roots` and `doc-roots` settings list a project's roots.
 
+For both kinds of root, uncoded skips files whose project-relative paths pass
+through a directory whose name ends in `.yaml` or `.pyi`, regardless of case.
+
 Replaces: "root type", for whether a root is a source root or a doc root.
 
 ### Source root
 
 A **source root** is a directory listed in the `source-roots` setting. uncoded
-indexes the symbols in every Python file beneath it, at any depth.
+indexes the symbols in Python files beneath it, at any depth.
 
 ### Doc root
 
 A **doc root** is a directory or a Markdown file listed in the `doc-roots`
-setting. uncoded indexes the headings in that file, or in every Markdown file
-beneath that directory, at any depth. A Markdown file is a file whose name ends
-in `.md`. A single file can be a root because its headings form a tree of their
+setting. uncoded indexes the headings in that file, or in Markdown files beneath
+that directory, at any depth. A Markdown file is a file whose name ends in
+`.md`. A single file can be a root because its headings form a tree of their
 own.
 
 ### Namespace map
@@ -155,8 +158,7 @@ no symbols is left out.
 A **docs map** is a YAML file that shows the indexed Markdown files beneath a
 directory. Keys give paths relative to that directory. Each file shows its
 headings nested by level when they fit, and a directory shown with a file count
-is **folded**. Read a folded directory's own map to zoom in. If its map path
-uses an escaped component, the fold gives the path.
+is **folded**. Read a folded directory's own map to zoom in.
 
 Maps are at most 24,000 bytes. A map leaves out headings before folding
 directories. If the file listing is still too large, `./` counts files directly
@@ -167,9 +169,7 @@ header tells the agent to list the directory to find those entries.
 The project map lives at `.uncoded/docs.yaml`. Each directory on the path from
 the project directory to an indexed Markdown file has a map under
 `.uncoded/docs/`, at the directory's project-relative path with `.yaml`
-appended. In that path, a component starting with `~`, ending in `.yaml`
-regardless of case, or exceeding 250 UTF-8 bytes is replaced by `~` and the
-lowercase SHA-256 hex digest of the component's UTF-8 bytes.
+appended.
 
 Replaces: "doc map", "heading map", "heading outline".
 
