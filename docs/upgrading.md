@@ -16,9 +16,9 @@ To upgrade a project to a new release of uncoded:
 ## From version 7 to version 8
 
 Version 8 writes the code map at `.uncoded/code.yaml` and the stubs under
-`.uncoded/code/`. Delete the generated `.uncoded/` directory before the first
-`uv run uncoded sync` so the old map and stubs are gone. Update any custom agent
-instructions or scripts that refer to `.uncoded/namespace.yaml` or
+`.uncoded/code/`. Move any files you want to keep out of `.uncoded/`, then
+delete that directory before the first `uv run uncoded sync`. Update any custom
+agent instructions or scripts that refer to `.uncoded/namespace.yaml` or
 `.uncoded/stubs/`.
 
 ## From version 6 to version 7

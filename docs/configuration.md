@@ -38,7 +38,7 @@ table is not a configuration file, so the search passes over it.
 | Output                                        | When generated                                                | Commit it? |
 | --------------------------------------------- | ------------------------------------------------------------- | ---------- |
 | `.uncoded/code.yaml`                          | `source-roots` names a root.                                  | No.        |
-| `.uncoded/code/`                              | `source-roots` names a root.                                  | No.        |
+| `.uncoded/code/`                              | The index includes a Python file with symbols.                | No.        |
 | `.uncoded/docs.yaml`                          | `doc-roots` names a root.                                     | No.        |
 | `.uncoded/docs/`                              | The index includes a Markdown file in a project subdirectory. | No.        |
 | Code navigation and consistency review skills | `source-roots` names a root.                                  | Yes.       |

@@ -150,7 +150,7 @@ off, because 24,000 bytes isn't guaranteed to be under every tool's token limit.
   in `pyproject.toml`.
 - **Tests.** `tests/test_docs_map.py` covers the fold order, counts and budget
   boundaries. `test_header_mentions_stub_pointer` in `tests/test_code_map.py`
-  pins the namespace header's pointer to the stubs.
+  pins the code map header's pointer to the stubs.
   `test_fold_points_to_directory_map_from_a_subdirectory` in `tests/test_cli.py`
   follows a fold end to end.
 

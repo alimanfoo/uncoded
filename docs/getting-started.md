@@ -30,7 +30,7 @@ doc-roots = ["README.md", "AGENTS.md", "docs"]
 [`init`](commands.md#init) says which roots `uncoded init` looks for.
 
 `uncoded init` then builds the index and the skills, and prints the files it
-writes. With both kinds of root, the output is:
+writes. With both kinds of root, it can generate these files and directories:
 
 | Output                                  | Purpose                                                   |
 | --------------------------------------- | --------------------------------------------------------- |
