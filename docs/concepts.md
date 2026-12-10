@@ -150,9 +150,8 @@ directory. Keys give paths relative to that directory. Visible symbols nest
 under their file or class in source order. A name defined more than once appears
 where it is first defined. A file with no symbols is left out.
 
-A folded directory shows a count of all files it contains. A folded file or
-class shows a count of all symbols beneath it. Read a folded directory's map or
-the file's stub for a folded file or class.
+A folded file or class counts its symbols. Read a folded directory's map or the
+file's stub for a folded file or class.
 
 The project's code map lives at `.uncoded/code.yaml`. Each directory on the path
 from the project directory to an indexed Python file has a map under
@@ -163,8 +162,7 @@ appended.
 
 A **docs map** is a YAML file that shows the indexed Markdown files beneath a
 directory. Keys give paths relative to that directory. Visible headings nest by
-level. A key with a count is **folded**. The count covers all files beneath a
-folded directory or all headings beneath a folded file or heading. Read a folded
+level. A folded file or heading counts the headings beneath it. Read a folded
 directory's map or the Markdown file for a folded file or heading.
 
 The project's docs map lives at `.uncoded/docs.yaml`. Each directory on the path
@@ -329,13 +327,14 @@ sits inside the project directory.
 The code index is built from the source roots, and the documentation index from
 the doc roots. Neither depends on the other.
 
-Code and docs maps are at most 24,000 bytes. A map folds one key at a time until
-it fits. It starts with the deepest nesting inside files, then folds whole
-files, then directories. If the file listing is still too large, `./` counts
-files directly in the directory. If the folded subdirectories also exceed the
-budget, `./` counts both the files and the subdirectories directly in the
-directory. The header tells the agent to list the directory to find those
-entries.
+Code and docs maps are at most 24,000 bytes. A map **folds** a key by replacing
+its contents with a count. A folded directory counts its indexed files at every
+depth. A map folds the deepest nesting inside files first, then whole files,
+then directories, one key at a time until it fits. If the file listing is still
+too large, `./` counts files directly in the directory. If the folded
+subdirectories also exceed the budget, `./` counts both the files and the
+subdirectories directly in the directory. The header tells the agent to list the
+directory to find those entries.
 
 Each uncoded skill belongs with one part of the index. `uncoded-code-navigation`
 and `uncoded-consistency-review` belong with the code index, and

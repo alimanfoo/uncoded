@@ -22,18 +22,6 @@ If the maps you have read leave you without a file for a symbol's name, search
 the code for its definition. Use the resulting file and name path with
 `uncoded body` or `uncoded refs`.
 
-This dispatch rule applies to every tool call where you find code, not just the
-first in the session. The pretrained reflex for "find X" is grep, and that
-reflex is wrong here. Reaching for `grep -rn 'def parse_config'` to read a
-function's definition is a case for `uncoded body`. Reaching for
-`grep -rn 'validate_input'` to check callers before a refactor is a case for
-`uncoded refs`. Reaching for `grep` then `Edit` to delete a symbol is a case for
-`uncoded refs` to confirm the symbol is unused, then `Edit`. The grep version of
-any of these is noisier and less reliable. Grep matches comments, strings, and
-unrelated member access. Grep misses re-exports, so caller and delete checks
-come back incomplete. Grep forces offset arithmetic to slice a definition. The
-indexed tools don't.
-
 ## How to execute the rule
 
 The code index holds code maps and per-file stubs. Start with the project's map
@@ -131,6 +119,3 @@ and grep stay correct:
 - Partial-line edits inside a definition, once you have retrieved it via
   `uncoded body`.
 - The rare stub-less Python file that needs exploratory reading.
-
-Start with the code index for a symbol name. Use grep for a regex, a free-text
-phrase, or a symbol whose file you could not place from the maps you read.
