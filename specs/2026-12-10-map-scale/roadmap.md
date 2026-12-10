@@ -75,10 +75,13 @@ closes #444. `sync` now removes any stray file under `.uncoded/stubs/`, not only
 the stray-file removal.
 
 **Done when.** The suite passes, with `TestSyncStubs*` in `tests/test_stubs.py`
-rewritten around rendering and the CLI, `test_stray_non_pyi_file_not_removed`
-reversed, the `tests/test_cli.py` tests that pin the order of printed lines
-updated, and the one that expects `cannot write .uncoded/stubs/...` expecting a
-scan error. The stubs on this repo are byte for byte the same.
+replaced by rendering and CLI coverage, including detection and removal of a
+stray non-`.pyi` file. The CLI tests expect orphan removals before stub writes
+and a scan error when a file occupies `.uncoded/stubs/`. The shared writer
+refuses directory junctions before it can descend into them, including when one
+occupies the output directory. Stubs keep platform line endings, and directory
+docs maps keep LF. The repository's complete stub trees match byte for byte when
+the writers from before and after this stage index the same source snapshot.
 
 **Leaves for later.** The stubs' path and the rename.
 

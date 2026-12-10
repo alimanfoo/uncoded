@@ -47,8 +47,8 @@ table is not a configuration file, so the search passes over it.
 The generated `.uncoded/.gitignore` keeps `.uncoded/` out of Git. Skills are
 written to both `.agents/skills/` and `.claude/skills/`.
 
-`sync` owns the contents of `.uncoded/docs/` and removes files there that are
-outside the current documentation index.
+`sync` owns the contents of `.uncoded/stubs/` and `.uncoded/docs/`. It removes
+files there that the current indexes do not generate.
 
 When every root of one kind is removed, `sync` removes that part of the index,
 and its skills. Every generated file has a provenance marker. Change generated
