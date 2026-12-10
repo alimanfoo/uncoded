@@ -45,8 +45,8 @@ Every directory on the path from the project directory to an indexed file has a
 map. For `D/f.py`, the map is `.uncoded/code/D.yaml` and the stub is
 `.uncoded/code/D/f.pyi`.
 
-A map is the key hierarchy that the namespace map and docs maps are today, with
-counts on folded keys. uncoded's own code map, just over the budget, becomes:
+A map is a key hierarchy with counts on folded keys. This illustrative excerpt
+shows a visible function and a folded class.
 
 ```yaml
 # Code map for agent orientation. Keys are relative to this map's directory.
@@ -55,7 +55,7 @@ counts on folded keys. uncoded's own code map, just over the budget, becomes:
 # Directory keys end with "/". A key with a count is folded: open a
 # directory's map (.uncoded/code/<project-relative-directory>.yaml) or,
 # for a folded file or class, the file's stub under .uncoded/code/.
-# Stub paths mirror project-relative paths with .pyi in place of .py.
+# In the mirrored directory, the stub uses the source file's stem plus .pyi.
 # ./ counts entries directly in this directory. List the directory to find them.
 
 src/:
