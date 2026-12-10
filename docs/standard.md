@@ -191,7 +191,7 @@ Documentation is organised by purpose.
   for every command and setting, and explanation of the design. The README is a
   short entrance to the documentation. Pages for users do not link to the pages
   under "Development".
-- Check: review of the docs map, which `uncoded sync` writes.
+- Check: review of the project's docs map, which `uncoded sync` writes.
 
 #### Versioned contract
 

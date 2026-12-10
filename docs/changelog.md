@@ -20,6 +20,13 @@ includes it. Each entry links the pull request that made the change.
 
 ## Unreleased
 
+### Breaking
+
+- The project's docs map at `.uncoded/docs.yaml` fits within 24,000 bytes. Large
+  maps omit headings and can fold directories into file counts. The
+  documentation navigation skill follows folds by reading directory maps under
+  `.uncoded/docs/`. ([#440](https://github.com/alimanfoo/uncoded/pull/440))
+
 ## [6.0.1](https://github.com/alimanfoo/uncoded/releases/tag/v6.0.1) — 2026-10-29
 
 This release makes no change to the contract. `uncoded init` now separates the
