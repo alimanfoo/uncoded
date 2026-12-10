@@ -1522,6 +1522,8 @@ class TestSyncDocRoots:
         assert (tmp_path / ".uncoded" / ".gitignore").exists()
         assert (tmp_path / ".uncoded" / "docs.yaml").exists()
         assert (tmp_path / ".uncoded/docs/docs.yaml").is_file()
+        for path in _DOC_SKILL_PATHS:
+            assert (tmp_path / path).is_file()
 
     def test_fold_points_to_directory_map_from_a_subdirectory(
         self, *, tmp_path, monkeypatch
@@ -1663,7 +1665,7 @@ class TestSyncDocRoots:
         )
 
     @pytest.mark.parametrize("command", ["check", "sync"])
-    def test_refuses_to_follow_a_linked_map_root(
+    def test_refuses_to_follow_a_linked_docs_map_directory(
         self, *, tmp_path, monkeypatch, capsys, command
     ):
         _init_doc_project(tmp_path=tmp_path, monkeypatch=monkeypatch)
@@ -1942,13 +1944,13 @@ class TestSyncDocRoots:
         (tmp_path / "src").mkdir()
         assert _run(monkeypatch=monkeypatch, arguments=["check"]) == 1
 
-    def test_doc_only_does_not_write_skill(self, *, tmp_path, monkeypatch):
+    def test_doc_only_does_not_write_source_skills(self, *, tmp_path, monkeypatch):
         _init_doc_project(tmp_path=tmp_path, monkeypatch=monkeypatch)
         assert _run(monkeypatch=monkeypatch, arguments=["sync"]) == 0
         for path in _SOURCE_SKILL_PATHS:
             assert not (tmp_path / path).exists()
 
-    def test_doc_only_removes_preexisting_skill(self, *, tmp_path, monkeypatch):
+    def test_doc_only_removes_preexisting_source_skills(self, *, tmp_path, monkeypatch):
         _init_doc_project(tmp_path=tmp_path, monkeypatch=monkeypatch)
         for path in _SOURCE_SKILL_PATHS:
             skill_path = tmp_path / path
