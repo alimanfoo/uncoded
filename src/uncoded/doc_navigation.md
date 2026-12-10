@@ -12,11 +12,12 @@ reads. If your tool truncates a map, read the rest by line range.
 
 ## Zoom into a folded directory
 
-A directory shown with a file count is folded. To zoom in, read
-`.uncoded/docs/<project-relative-directory>.yaml`. For example, read
+A directory, file or heading with a count is folded. For a folded directory,
+read `.uncoded/docs/<project-relative-directory>.yaml`. For example, read
 `.uncoded/docs/docs/reference.yaml` for `docs/reference/`. Keys in that map are
 relative to `docs/reference/`. Repeat for relevant folds. A missing map means
-the directory has no indexed Markdown or the index is stale.
+the directory has no indexed Markdown or the index is stale. For a folded file
+or heading, read the Markdown file.
 
 If the map counts files or subdirectories under `./`, list the directory or
 search it directly to find those entries.

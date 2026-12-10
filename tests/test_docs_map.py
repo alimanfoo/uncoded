@@ -2,7 +2,7 @@ from pathlib import Path
 
 import yaml
 
-from uncoded import docs_map
+from uncoded import docs_map, map_tree
 from uncoded.docs_map import (
     _extract_headings,
     _file_headings,
@@ -254,8 +254,13 @@ def _build_index(*, tmp_path, files):
     assert not skipped
     for content in [project_map, *maps.values()]:
         assert GENERATED_MARKER in content
-        assert len(content.encode("utf-8")) <= docs_map._MAP_BUDGET
+        assert len(content.encode("utf-8")) <= map_tree._MAP_BUDGET
     return project_map, maps
+
+
+def _set_budget(*, monkeypatch, mapping):
+    content = map_tree.render_yaml_tree(header=docs_map._MAP_HEADER, mapping=mapping)
+    monkeypatch.setattr(map_tree, "_MAP_BUDGET", len(content.encode("utf-8")))
 
 
 class TestBuildDocsIndex:
@@ -286,39 +291,100 @@ class TestBuildDocsIndex:
             "setup.md": {"Setup": {"Config": None}}
         }
 
-    def test_drops_headings_before_folding(self, *, tmp_path, monkeypatch):
-        monkeypatch.setattr(docs_map, "_MAP_BUDGET", 480)
+    def test_folds_only_as_many_files_as_needed(self, *, tmp_path, monkeypatch):
+        title = "A useful heading"
+        expected = {
+            "a.md": {"Home": None},
+            "docs/": {"guide.md": "1 heading"},
+        }
+        _set_budget(monkeypatch=monkeypatch, mapping=expected)
         project_map, maps = _build_index(
             tmp_path=tmp_path,
-            files={"docs/guide.md": "# " + "§" * 40, "home.md": "# Home"},
+            files={"docs/guide.md": f"# {title}", "a.md": "# Home"},
         )
-        assert "Headings are left out" in project_map
-        assert yaml.safe_load(project_map) == {
-            "docs/": {"guide.md": None},
-            "home.md": None,
-        }
-        assert yaml.safe_load(maps[Path("docs.yaml")]) == {"guide.md": {"§" * 40: None}}
+        assert yaml.safe_load(project_map) == expected
+        assert yaml.safe_load(maps[Path("docs.yaml")]) == {"guide.md": {title: None}}
 
-    def test_folds_eligible_directory_with_most_direct_files_then_later_path(
+    def test_folds_deepest_heading_by_nesting_inside_the_file(
         self, *, tmp_path, monkeypatch
     ):
-        monkeypatch.setattr(docs_map, "_MAP_BUDGET", 580)
+        title = "a long heading " * 6 + "ends here"
+        expected = {
+            "docs/": {"ref/": {"guide.md": {"Guide": {"One": None, "Two": None}}}},
+            "home.md": {"Home": {"Branch/": "1 heading"}},
+        }
+        _set_budget(monkeypatch=monkeypatch, mapping=expected)
+        project_map, _ = _build_index(
+            tmp_path=tmp_path,
+            files={
+                "docs/ref/guide.md": "# Guide\n## One\n## Two\n",
+                "home.md": f"# Home\n### Branch/\n#### {title}\n",
+            },
+        )
+        assert yaml.safe_load(project_map) == expected
+
+    def test_ties_go_to_later_key_path_inside_files(self, *, tmp_path, monkeypatch):
+        title = "a long heading " * 6 + "ends here"
+        expected = {"doc.md": {"Zebra": "1 heading", "Alpha": {title: None}}}
+        _set_budget(monkeypatch=monkeypatch, mapping=expected)
+        project_map, _ = _build_index(
+            tmp_path=tmp_path,
+            files={"doc.md": f"# Zebra\n## {title}\n# Alpha\n## {title}\n"},
+        )
+        assert yaml.safe_load(project_map) == expected
+
+    def test_counts_previously_folded_descendants(self, *, tmp_path, monkeypatch):
+        expected = {"doc.md": {"First": "2 headings"}}
+        _set_budget(monkeypatch=monkeypatch, mapping=expected)
+        project_map, _ = _build_index(
+            tmp_path=tmp_path, files={"doc.md": "# First\n## Child\n### x\n"}
+        )
+        assert yaml.safe_load(project_map) == expected
+
+    def test_folds_eligible_directory_with_most_entries_then_later_path(
+        self, *, tmp_path, monkeypatch
+    ):
         long_name = "reference-" + "x" * 45
-        files = {
-            f"{branch}/{long_name}-{index}.md": "# Heading"
-            for branch in ("a", "z", "b/nested")
-            for index in range(2)
-        }
-        files["b/home.md"] = "# Home"
-        files["b/other/i.md"] = "# Other"
-        project_map, maps = _build_index(tmp_path=tmp_path, files=files)
-        assert yaml.safe_load(project_map) == {
+        expected = {
             "a/": {f"{long_name}-{index}.md": None for index in range(2)},
-            "b/": {"home.md": None, "nested/": "2 files", "other/": {"i.md": None}},
-            "z/": "2 files",
+            "z/": "4 files",
         }
-        assert len(yaml.safe_load(maps[Path("z.yaml")])) == 2
-        assert len(yaml.safe_load(maps[Path("b/nested.yaml")])) == 2
+        _set_budget(monkeypatch=monkeypatch, mapping=expected)
+        files = {
+            f"{branch}/{long_name}-{index}.md": "No headings"
+            for branch, count in (("a", 2), ("z/nested", 3))
+            for index in range(count)
+        }
+        files[f"z/{long_name}.md"] = "No headings"
+        project_map, maps = _build_index(tmp_path=tmp_path, files=files)
+        assert yaml.safe_load(project_map) == expected
+        assert yaml.safe_load(maps[Path("z.yaml")]) == {
+            f"{long_name}.md": None,
+            "nested/": "3 files",
+        }
+
+    def test_long_key_with_children_fits_at_its_rendered_size(
+        self, *, tmp_path, monkeypatch
+    ):
+        title = "long heading " * 12 + "ends here"
+        expected = {"doc.md": {title: {"Child": None}}}
+        _set_budget(monkeypatch=monkeypatch, mapping=expected)
+        project_map, _ = _build_index(
+            tmp_path=tmp_path, files={"doc.md": f"# {title}\n## Child\n"}
+        )
+        assert f"  ? {title}\n  : Child:\n" in project_map
+        assert yaml.safe_load(project_map) == expected
+
+    def test_folded_long_key_fits_at_its_rendered_size(self, *, tmp_path, monkeypatch):
+        title = "long heading " * 12 + "ends here"
+        expected = {"doc.md": {title: "1 heading"}}
+        _set_budget(monkeypatch=monkeypatch, mapping=expected)
+        project_map, _ = _build_index(
+            tmp_path=tmp_path,
+            files={"doc.md": f"# {title}\n## {'§' * 40}\n"},
+        )
+        assert f"  ? {title}\n  : 1 heading\n" in project_map
+        assert yaml.safe_load(project_map) == expected
 
     def test_counts_direct_files_and_keeps_zoomable_children(self, *, tmp_path):
         files = {
@@ -341,13 +407,31 @@ class TestBuildDocsIndex:
     def test_counts_files_and_subdirectories_when_folds_exceed_budget(
         self, *, tmp_path, monkeypatch
     ):
-        monkeypatch.setattr(docs_map, "_MAP_BUDGET", 500)
+        expected = {"./": "1 file, 20 subdirectories"}
+        _set_budget(monkeypatch=monkeypatch, mapping=expected)
         files = {f"section-{index:03}/page.md": "# Page" for index in range(20)}
         files["readme.md"] = "# Read me"
         project_map, maps = _build_index(tmp_path=tmp_path, files=files)
-        assert yaml.safe_load(project_map) == {"./": "1 file, 20 subdirectories"}
+        assert yaml.safe_load(project_map) == expected
         assert "List the directory to find them" in project_map
         assert len(maps) == 20
         assert yaml.safe_load(maps[Path("section-000.yaml")]) == {
             "page.md": {"Page": None}
         }
+
+    def test_counts_subdirectories_without_direct_files(self, *, tmp_path, monkeypatch):
+        expected = {"./": "0 files, 20 subdirectories"}
+        _set_budget(monkeypatch=monkeypatch, mapping=expected)
+        files = {f"section-{index:03}/page.md": "# Page" for index in range(20)}
+        project_map, maps = _build_index(tmp_path=tmp_path, files=files)
+        assert yaml.safe_load(project_map) == expected
+        assert len(maps) == 20
+
+
+def test_map_tree_keeps_an_empty_file_mapping_at_its_rendered_size(*, monkeypatch):
+    tree = {"doc.md": {}}
+    _set_budget(monkeypatch=monkeypatch, mapping=tree)
+    project_map, _ = map_tree.build_maps(
+        tree=tree, header=docs_map._MAP_HEADER, noun="heading"
+    )
+    assert yaml.safe_load(project_map) == tree

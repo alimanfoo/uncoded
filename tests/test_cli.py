@@ -1574,7 +1574,7 @@ class TestSyncDocRoots:
         assert _run(monkeypatch=monkeypatch, arguments=["sync"]) == 0
         index = tmp_path / ".uncoded"
         assert yaml.safe_load((index / "docs.yaml").read_bytes()) == {
-            "docs/": {"guide.md": None, "records/": "220 files"}
+            "docs/": {"guide.md": "2 headings", "records/": "220 files"}
         }
         zoom = index / "docs/docs/records.yaml"
         assert yaml.safe_load(zoom.read_bytes()) == {"./": "220 files"}

@@ -250,18 +250,20 @@ needed.
 #### The agent answers a question about the documentation
 
 The agent needs to know what the documentation says about a topic. It starts
-with the project's docs map. When a directory with a file count looks relevant,
-the agent reads `.uncoded/docs/<project-relative-directory>.yaml` and follows
-relevant folds until it finds the files it needs. If the map counts files or
-subdirectories under `./`, the agent lists or searches the directory itself.
+with the project's docs map. A count on a key shows that it is folded. When a
+folded directory looks relevant, the agent reads
+`.uncoded/docs/<project-relative-directory>.yaml` and follows relevant folds
+until it finds the files it needs. If the map counts files or subdirectories
+under `./`, the agent lists or searches the directory itself.
 
 Two headings with the same text under the same parent heading appear in the docs
 map as, for example, "Usage" and "Usage (2)". For "Usage (2)", the agent reads
 the section under the second heading called "Usage" under that parent.
 
 The docs maps index the text of nonempty ATX headings outside fenced code
-blocks. A map can omit all headings to fit its size budget, and says so in its
-header. The agent reads a file directly when its headings are unavailable.
+blocks. To fit the size budget, a map can replace a file's headings or a
+heading's subheadings with a count. The agent reads the Markdown file to find
+the folded headings.
 
 uncoded has no command that prints a section. The agent's own tools find a
 heading and read the section under it just as well.
