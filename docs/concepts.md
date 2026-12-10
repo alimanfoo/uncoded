@@ -152,10 +152,22 @@ no symbols is left out.
 
 ### Docs map
 
-The **docs map** is the file `.uncoded/docs.yaml`. It holds the headings of the
-Markdown files under the doc roots as one tree: directories and files by their
-path relative to the project directory, and each file's headings beneath it,
-nested by level. A file with no headings is listed without any.
+A **docs map** is a YAML file that shows the indexed Markdown files beneath a
+directory. Keys give paths relative to that directory. Each file shows its
+headings nested by level when they fit, and a directory shown with a file count
+is **folded**. Read a folded directory's own map to zoom in.
+
+Maps are at most 24,000 bytes. A map leaves out headings before folding
+directories. If even folds leave too little space, the map uses `./` to count
+files directly in the directory and can leave out its subdirectories. The header
+states which details were omitted.
+
+The project map lives at `.uncoded/docs.yaml`. Each directory on the path from
+the project directory to an indexed Markdown file has a map under
+`.uncoded/docs/`, at the directory's project-relative path with `.yaml`
+appended. In that path, a component starting with `~`, ending in `.yaml`
+regardless of case, or exceeding 250 UTF-8 bytes is replaced by `~` and the
+lowercase SHA-256 hex digest of the component's UTF-8 bytes.
 
 Replaces: "doc map", "heading map", "heading outline".
 
@@ -183,7 +195,8 @@ Replaces: "symbol index".
 
 ### Documentation index
 
-The **documentation index** is the docs map.
+The **documentation index** is the project's docs map and all its directory docs
+maps.
 
 ### Index
 

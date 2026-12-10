@@ -2,14 +2,15 @@ from pathlib import Path
 
 import yaml
 
+from uncoded import docs_map
 from uncoded.docs_map import (
-    _DOCS_HEADER,
-    DocFile,
+    _MAP_BUDGET,
     _extract_headings,
-    build_docs_map,
-    read_doc_files,
-    render_docs_map,
+    _file_headings,
+    _read_doc_files,
+    build_docs_index,
 )
+from uncoded.markers import GENERATED_MARKER
 
 
 class TestExtractHeadings:
@@ -120,14 +121,14 @@ class TestReadDocFiles:
     def test_single_file_root(self, *, tmp_path):
         md = tmp_path / "README.md"
         md.write_text("# Hello\n", encoding="utf-8")
-        results, _skipped = read_doc_files(doc_roots=[md], project_directory=tmp_path)
+        results, _skipped = _read_doc_files(doc_roots=[md], project_directory=tmp_path)
         assert len(results) == 1
-        assert results[0] == DocFile(rel_path="README.md", text="# Hello\n")
+        assert results == {"README.md": {"Hello": None}}
 
     def test_directory_walk_reads_md_files(self, *, tmp_path):
         (tmp_path / "a.md").write_text("# A\n", encoding="utf-8")
         (tmp_path / "b.md").write_text("# B\n", encoding="utf-8")
-        results, _skipped = read_doc_files(
+        results, _skipped = _read_doc_files(
             doc_roots=[tmp_path], project_directory=tmp_path
         )
         assert len(results) == 2
@@ -135,43 +136,44 @@ class TestReadDocFiles:
     def test_directory_walk_sorted(self, *, tmp_path):
         (tmp_path / "z.md").write_text("z", encoding="utf-8")
         (tmp_path / "a.md").write_text("a", encoding="utf-8")
-        results, _skipped = read_doc_files(
+        results, _skipped = _read_doc_files(
             doc_roots=[tmp_path], project_directory=tmp_path
         )
-        names = [Path(result.rel_path).name for result in results]
-        assert names == ["a.md", "z.md"]
+        assert list(results) == ["a.md", "z.md"]
 
     def test_directory_excludes_non_md(self, *, tmp_path):
         (tmp_path / "guide.md").write_text("# Guide\n", encoding="utf-8")
         (tmp_path / "notes.txt").write_text("some text", encoding="utf-8")
-        results, _skipped = read_doc_files(
+        results, _skipped = _read_doc_files(
             doc_roots=[tmp_path], project_directory=tmp_path
         )
         assert len(results) == 1
-        assert results[0].rel_path == "guide.md"
+        assert list(results) == ["guide.md"]
 
     def test_directory_nested_subdir(self, *, tmp_path):
         sub = tmp_path / "docs"
         sub.mkdir()
         (sub / "guide.md").write_text("# Guide\n", encoding="utf-8")
-        results, _skipped = read_doc_files(
+        results, _skipped = _read_doc_files(
             doc_roots=[tmp_path], project_directory=tmp_path
         )
         assert len(results) == 1
-        assert results[0].rel_path == "docs/guide.md"
+        assert list(results) == ["docs/guide.md"]
 
     def test_empty_directory_reads_nothing(self, *, tmp_path):
-        results, _skipped = read_doc_files(
+        results, _skipped = _read_doc_files(
             doc_roots=[tmp_path], project_directory=tmp_path
         )
-        assert results == []
+        assert results == {}
 
     def test_lists_file_relative_to_project_directory(self, *, tmp_path):
         docs = tmp_path / "docs"
         docs.mkdir()
         (docs / "a.md").write_text("", encoding="utf-8")
-        results, _skipped = read_doc_files(doc_roots=[docs], project_directory=tmp_path)
-        assert results[0].rel_path == "docs/a.md"
+        results, _skipped = _read_doc_files(
+            doc_roots=[docs], project_directory=tmp_path
+        )
+        assert list(results) == ["docs/a.md"]
 
     def test_skips_non_utf8_file(self, *, tmp_path):
         # A file with invalid UTF-8 bytes must be skipped; other files in the
@@ -180,11 +182,11 @@ class TestReadDocFiles:
         guide.mkdir(parents=True)
         (guide / "good.md").write_text("# Good\n", encoding="utf-8")
         (guide / "bad.md").write_bytes(b"\xff\xfe not utf-8")
-        results, skipped = read_doc_files(
+        results, skipped = _read_doc_files(
             doc_roots=[tmp_path / "docs"], project_directory=tmp_path
         )
         assert len(results) == 1
-        assert results[0].rel_path == "docs/guide/good.md"
+        assert list(results) == ["docs/guide/good.md"]
         assert [s.path for s in skipped] == ["docs/guide/bad.md"]
 
     def test_skips_unreadable_file_with_reason(self, *, tmp_path):
@@ -192,10 +194,10 @@ class TestReadDocFiles:
         # reason leaves out the error's own copy of the path, which would use
         # the system's separator.
         (tmp_path / "docs" / "notes.md").mkdir(parents=True)
-        results, skipped = read_doc_files(
+        results, skipped = _read_doc_files(
             doc_roots=[tmp_path / "docs"], project_directory=tmp_path
         )
-        assert results == []
+        assert results == {}
         assert [s.path for s in skipped] == ["docs/notes.md"]
         assert skipped[0].reason
         assert str(tmp_path) not in skipped[0].reason
@@ -206,107 +208,165 @@ class TestReadDocFiles:
         (tmp_path / "docs").mkdir()
         bad = tmp_path / "docs" / "bad.md"
         bad.write_bytes(b"\xff\xfe not utf-8")
-        results, skipped = read_doc_files(doc_roots=[bad], project_directory=tmp_path)
-        assert results == []
+        results, skipped = _read_doc_files(doc_roots=[bad], project_directory=tmp_path)
+        assert results == {}
         assert [s.path for s in skipped] == ["docs/bad.md"]
 
     def test_bom_prefixed_file_heading_appears(self, *, tmp_path):
         # A UTF-8 BOM before the first heading must not suppress it.
         bom = b"\xef\xbb\xbf"
         (tmp_path / "guide.md").write_bytes(bom + b"# Guide\n")
-        results, _skipped = read_doc_files(
+        results, _skipped = _read_doc_files(
             doc_roots=[tmp_path], project_directory=tmp_path
         )
         assert len(results) == 1
-        assert _extract_headings(text=results[0].text) == [(1, "Guide")]
+        assert results == {"guide.md": {"Guide": None}}
 
 
-class TestBuildDocsMap:
-    def test_empty_files(self):
-        assert build_docs_map(files=[]) == {}
-
-    def test_headingless_file_maps_to_null(self, *, tmp_path):
-        result = build_docs_map(
-            files=[DocFile(rel_path="notes.md", text="no headings here")]
-        )
-        assert result == {"notes.md": None}
-
-    def test_single_heading(self):
-        result = build_docs_map(files=[DocFile(rel_path="guide.md", text="# Setup\n")])
-        assert result == {"guide.md": {"Setup": None}}
+class TestFileHeadings:
+    def test_headingless_file_maps_to_null(self):
+        assert _file_headings(text="no headings here") is None
 
     def test_nesting_parent_child(self):
-        text = "# Install\n## Steps\n"
-        result = build_docs_map(files=[DocFile(rel_path="guide.md", text=text)])
-        assert result == {"guide.md": {"Install": {"Steps": None}}}
+        assert _file_headings(text="# Install\n## Steps\n") == {
+            "Install": {"Steps": None}
+        }
 
     def test_level_skip_attaches_to_nearest_shallower(self):
-        # H2 → H4: H4 should nest under H2 (nearest shallower).
-        text = "## Config\n#### Advanced\n"
-        result = build_docs_map(files=[DocFile(rel_path="ref.md", text=text)])
-        assert result == {"ref.md": {"Config": {"Advanced": None}}}
+        assert _file_headings(text="## Config\n#### Advanced\n") == {
+            "Config": {"Advanced": None}
+        }
 
     def test_heading_returns_to_same_level(self):
-        # H1 → H2 → H1: second H1 is a sibling of the first.
-        text = "# A\n## Sub\n# B\n"
-        result = build_docs_map(files=[DocFile(rel_path="f.md", text=text)])
-        assert result == {"f.md": {"A": {"Sub": None}, "B": None}}
+        assert _file_headings(text="# A\n## Sub\n# B\n") == {
+            "A": {"Sub": None},
+            "B": None,
+        }
 
     def test_heading_not_starting_at_h1(self):
-        # File starts at H2 — lands at file root.
-        text = "## Setup\n### Detail\n"
-        result = build_docs_map(files=[DocFile(rel_path="f.md", text=text)])
-        assert result == {"f.md": {"Setup": {"Detail": None}}}
+        assert _file_headings(text="## Setup\n### Detail\n") == {
+            "Setup": {"Detail": None}
+        }
 
     def test_duplicate_sibling_disambiguation(self):
-        text = "## Setup\n## Setup\n"
-        result = build_docs_map(files=[DocFile(rel_path="f.md", text=text)])
-        assert result == {"f.md": {"Setup": None, "Setup (2)": None}}
+        assert _file_headings(text="## Setup\n## Setup\n") == {
+            "Setup": None,
+            "Setup (2)": None,
+        }
 
     def test_duplicate_increments_past_existing_suffix(self):
-        # Three duplicates: Setup, Setup (2), Setup (3).
-        text = "## Setup\n## Setup\n## Setup\n"
-        result = build_docs_map(files=[DocFile(rel_path="f.md", text=text)])
-        assert result == {"f.md": {"Setup": None, "Setup (2)": None, "Setup (3)": None}}
+        assert _file_headings(text="## Setup\n## Setup (2)\n## Setup\n") == {
+            "Setup": None,
+            "Setup (2)": None,
+            "Setup (3)": None,
+        }
 
-    def test_directory_structure_dir_key_has_trailing_slash(self):
-        result = build_docs_map(
-            files=[DocFile(rel_path="docs/guide.md", text="# Guide\n")]
+
+def _build_index(*, tmp_path, files):
+    for name, content in files.items():
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+    project_map, maps, skipped = build_docs_index(
+        doc_roots=[tmp_path], project_directory=tmp_path
+    )
+    assert project_map is not None
+    assert not skipped
+    for content in [project_map, *maps.values()]:
+        assert GENERATED_MARKER in content
+        assert len(content.encode("utf-8")) <= _MAP_BUDGET
+    return project_map, maps
+
+
+class TestBuildDocsIndex:
+    def test_empty_doc_root_has_only_a_project_map(self, *, tmp_path):
+        project_map, maps = _build_index(tmp_path=tmp_path, files={})
+        assert yaml.safe_load(project_map) == {}
+        assert maps == {}
+
+    def test_complete_map_keeps_order_and_relative_keys(self, *, tmp_path):
+        project_map, maps = _build_index(
+            tmp_path=tmp_path,
+            files={
+                "ref.md": "no headings",
+                "docs/ref/setup.md": "# Setup\n## Config\n",
+                "docs/index.md": "# Guide\n",
+            },
         )
-        assert result == {"docs/": {"guide.md": {"Guide": None}}}
+        assert project_map.split("\n\n", maxsplit=1)[1] == (
+            "docs/:\n  index.md:\n    Guide:\n"
+            "  ref/:\n    setup.md:\n      Setup:\n        Config:\nref.md:\n"
+        )
+        assert list(maps) == [Path("docs.yaml"), Path("docs/ref.yaml")]
+        assert (
+            yaml.safe_load(maps[Path("docs.yaml")])
+            == yaml.safe_load(project_map)["docs/"]
+        )
+        assert yaml.safe_load(maps[Path("docs/ref.yaml")]) == {
+            "setup.md": {"Setup": {"Config": None}}
+        }
 
-    def test_two_files_in_same_directory(self):
-        files = [
-            DocFile(rel_path="docs/a.md", text="# A\n"),
-            DocFile(rel_path="docs/b.md", text="# B\n"),
-        ]
-        result = build_docs_map(files=files)
-        assert result == {"docs/": {"a.md": {"A": None}, "b.md": {"B": None}}}
+    def test_drops_headings_before_folding(self, *, tmp_path, monkeypatch):
+        monkeypatch.setattr(docs_map, "_MAP_BUDGET", 480)
+        project_map, maps = _build_index(
+            tmp_path=tmp_path,
+            files={"docs/guide.md": "# " + "§" * 40, "home.md": "# Home"},
+        )
+        assert "Headings are left out" in project_map
+        assert yaml.safe_load(project_map) == {
+            "docs/": {"guide.md": None},
+            "home.md": None,
+        }
+        assert yaml.safe_load(maps[Path("docs.yaml")]) == {"guide.md": {"§" * 40: None}}
 
-    def test_multiple_files_flat(self):
-        files = [
-            DocFile(rel_path="intro.md", text="# Intro\n"),
-            DocFile(rel_path="api.md", text="# API\n"),
-        ]
-        result = build_docs_map(files=files)
-        assert result == {"intro.md": {"Intro": None}, "api.md": {"API": None}}
+    def test_folds_eligible_directory_with_most_direct_files_then_later_path(
+        self, *, tmp_path, monkeypatch
+    ):
+        monkeypatch.setattr(docs_map, "_MAP_BUDGET", 520)
+        long_name = "reference-" + "x" * 45
+        files = {
+            f"{branch}/{long_name}-{index}.md": "# Heading"
+            for branch in ("a", "z", "b/nested")
+            for index in range(2)
+        }
+        files["b/home.md"] = "# Home"
+        files["b/other/i.md"] = "# Other"
+        project_map, maps = _build_index(tmp_path=tmp_path, files=files)
+        assert yaml.safe_load(project_map) == {
+            "a/": {f"{long_name}-{index}.md": None for index in range(2)},
+            "b/": {"home.md": None, "nested/": "2 files", "other/": {"i.md": None}},
+            "z/": "2 files",
+        }
+        assert len(yaml.safe_load(maps[Path("z.yaml")])) == 2
+        assert len(yaml.safe_load(maps[Path("b/nested.yaml")])) == 2
 
+    def test_counts_direct_files_and_keeps_zoomable_children(self, *, tmp_path):
+        files = {
+            f"docs/reference-{'x' * 100}-{index:03}.md": "# Entry"
+            for index in range(220)
+        }
+        files["docs/example/index.md"] = "# Example"
+        project_map, maps = _build_index(tmp_path=tmp_path, files=files)
+        assert yaml.safe_load(project_map) == {"docs/": "221 files"}
+        directory_map = maps[Path("docs.yaml")]
+        assert "List the directory to find them" in directory_map
+        assert yaml.safe_load(directory_map) == {
+            "./": "220 files",
+            "example/": "1 file",
+        }
+        assert yaml.safe_load(maps[Path("docs/example.yaml")]) == {
+            "index.md": {"Example": None}
+        }
 
-class TestRenderDocsMap:
-    def test_header_present(self):
-        output = render_docs_map(mapping={})
-        assert output.startswith(_DOCS_HEADER)
-
-    def test_roundtrips_through_yaml(self):
-        files = [DocFile(rel_path="guide.md", text="# Setup\n## Config\n")]
-        m = build_docs_map(files=files)
-        output = render_docs_map(mapping=m)
-        parsed = yaml.safe_load(output)
-        assert parsed == m
-
-    def test_headingless_file_renders_without_null(self):
-        # Null leaves must render as "key:" not "key: null".
-        files = [DocFile(rel_path="notes.md", text="no headings")]
-        output = render_docs_map(mapping=build_docs_map(files=files))
-        assert "notes.md: null" not in output
-        assert "notes.md:" in output
+    def test_signals_when_even_folded_subdirectories_exceed_budget(
+        self, *, tmp_path, monkeypatch
+    ):
+        monkeypatch.setattr(docs_map, "_MAP_BUDGET", 400)
+        files = {f"section-{index:03}/page.md": "# Page" for index in range(20)}
+        project_map, maps = _build_index(tmp_path=tmp_path, files=files)
+        assert yaml.safe_load(project_map) == {}
+        assert "20 subdirectories are left out" in project_map
+        assert len(maps) == 20
+        assert yaml.safe_load(maps[Path("section-000.yaml")]) == {
+            "page.md": {"Page": None}
+        }

@@ -23,7 +23,7 @@ on its own.
 | Setting        | Accepts                               | Effect                                 |
 | -------------- | ------------------------------------- | -------------------------------------- |
 | `source-roots` | Directories                           | Indexes Python symbols and signatures. |
-| `doc-roots`    | Directories or individual `.md` files | Indexes Markdown headings.             |
+| `doc-roots`    | Directories or individual `.md` files | Indexes Markdown files and headings.   |
 
 Every path is relative to the configuration file's directory and must exist.
 Paths that resolve outside that directory are rejected, including through
@@ -35,16 +35,20 @@ table is not a configuration file, so the search passes over it.
 
 ## Generated files
 
-| Output                                        | When generated               | Commit it? |
-| --------------------------------------------- | ---------------------------- | ---------- |
-| `.uncoded/namespace.yaml`                     | `source-roots` names a root. | No.        |
-| `.uncoded/stubs/`                             | `source-roots` names a root. | No.        |
-| `.uncoded/docs.yaml`                          | `doc-roots` names a root.    | No.        |
-| Code navigation and consistency review skills | `source-roots` names a root. | Yes.       |
-| Documentation navigation skill                | `doc-roots` names a root.    | Yes.       |
+| Output                                        | When generated                                                     | Commit it? |
+| --------------------------------------------- | ------------------------------------------------------------------ | ---------- |
+| `.uncoded/namespace.yaml`                     | `source-roots` names a root.                                       | No.        |
+| `.uncoded/stubs/`                             | `source-roots` names a root.                                       | No.        |
+| `.uncoded/docs.yaml`                          | `doc-roots` names a root.                                          | No.        |
+| `.uncoded/docs/`                              | A doc root contains readable Markdown below the project directory. | No.        |
+| Code navigation and consistency review skills | `source-roots` names a root.                                       | Yes.       |
+| Documentation navigation skill                | `doc-roots` names a root.                                          | Yes.       |
 
 The generated `.uncoded/.gitignore` keeps `.uncoded/` out of Git. Skills are
 written to both `.agents/skills/` and `.claude/skills/`.
+
+`sync` owns the contents of `.uncoded/docs/` and removes files there that are
+outside the current documentation index.
 
 When every root of one kind is removed, `sync` removes that part of the index,
 and its skills. Every generated file has a provenance marker. Change generated

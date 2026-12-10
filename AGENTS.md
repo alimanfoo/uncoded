@@ -28,12 +28,11 @@ The index files, generated from the roots:
    symbols. It includes imports, signatures (parameter names, types, return
    types), and the assignments in module and class bodies.
 
-3. **Docs map** (`.uncoded/docs.yaml`). The headings of every Markdown file
-   under the doc roots. Each file nests its `#`-prefixed headings as keys.
-   Agents load this to orient to the documentation, then navigate to a heading
-   with `Read` or `grep`. uncoded generates it only when `doc-roots` names a
-   root. Headings only. No `uncoded body`, `uncoded refs`, or stubs for
-   Markdown.
+3. **Docs maps** (`.uncoded/docs.yaml` and `.uncoded/docs/`). The project's map
+   shows Markdown files and their `#`-prefixed headings under the doc roots,
+   within a size budget. When a directory is folded into a file count, agents
+   read its own map to zoom in. Agents read and search Markdown files directly.
+   uncoded generates the maps when `doc-roots` names a root.
 
 Alongside the index, uncoded ships `uncoded body` to read a symbol's definition
 and `uncoded refs` to find all references.

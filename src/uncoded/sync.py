@@ -10,7 +10,7 @@ reports a change. That checks whether the generated files are current, and
 changes nothing.
 """
 
-from collections.abc import Generator, Sequence
+from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -78,6 +78,7 @@ def sync_generated_file(
     content: str | None,
     project_directory: Path,
     check: bool = False,
+    newline: str | None = None,
 ) -> bool:
     """Write a generated file, or remove it when there is no content."""
     if content is None:
@@ -87,6 +88,36 @@ def sync_generated_file(
         content=content,
         project_directory=project_directory,
         check=check,
+        newline=newline,
+    )
+
+
+def sync_directory(
+    *,
+    path: Path,
+    files: Mapping[Path, str],
+    project_directory: Path,
+    check: bool,
+) -> int:
+    """Sync files relative to an owned directory and remove its orphan files."""
+    directory = project_directory / path
+    changes = sum(
+        remove_file(path=orphan, project_directory=project_directory, check=check)
+        for orphan in sorted(
+            entry.relative_to(project_directory)
+            for entry in directory.rglob("*")
+            if entry.is_file() and entry.relative_to(directory) not in files
+        )
+    )
+    return changes + sum(
+        sync_file(
+            path=path / name,
+            content=content,
+            project_directory=project_directory,
+            check=check,
+            newline="\n",
+        )
+        for name, content in files.items()
     )
 
 

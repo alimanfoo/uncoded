@@ -1,8 +1,14 @@
-"""Build the docs map, in YAML, from Markdown files for agent orientation."""
+"""Build the documentation index from Markdown files for agent orientation."""
 
-from collections.abc import Iterable
+from __future__ import annotations
+
+from bisect import bisect_left
 from dataclasses import dataclass
+from hashlib import sha256
+from heapq import heapify, heappop, heappush
 from pathlib import Path
+from sys import maxsize
+from typing import TYPE_CHECKING
 
 from markdown_it import MarkdownIt
 
@@ -10,24 +16,28 @@ from uncoded.markers import GENERATED_MARKER
 from uncoded.read_helpers import SkippedFile, failure_reason, root_files
 from uncoded.yaml_tree import nest_by_path, render_yaml_tree
 
-_DOCS_HEADER = f"""\
-# Documentation index of this codebase, for agent orientation.
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
+_MAP_BUDGET = 24_000
+_MAP_SUFFIX = ".yaml"
+_MAP_HEADER = f"""\
+# Docs map for agent orientation. Keys are relative to this map's directory.
 # {GENERATED_MARKER}
 #
-# Pure key hierarchy (no lists, no values); indent to zoom in.
-# Directory keys end with "/". Leaf headings map to null.
-#
-# A " (N)" suffix marks the Nth heading with the same text under one
-# parent. The suffix is not in the file: read the parent's section to find it.
+# Directory keys end with "/".
 """
-
-
-@dataclass(frozen=True)
-class DocFile:
-    """A Markdown file's project-relative path and text."""
-
-    rel_path: str
-    text: str
+_HEADINGS_HEADER = """\
+# A " (N)" suffix marks the Nth heading with the same text under one
+# parent. Read the parent's section to find it.
+"""
+_FILES_HEADER = """\
+# Headings are left out. Read the Markdown files to see them.
+# A directory with a file count is folded. Read its map under .uncoded/docs/.
+"""
+_DIRECT_FILES_HEADER = """\
+# ./ counts files directly in this directory. List the directory to find them.
+"""
 
 
 def _extract_headings(*, text: str) -> list[tuple[int, str]]:
@@ -61,21 +71,11 @@ def _collapse_empty(*, mapping: dict) -> dict | None:
     return {k: _collapse_empty(mapping=v) for k, v in mapping.items()}
 
 
-def read_doc_files(
+def _read_doc_files(
     *, doc_roots: list[Path], project_directory: Path
-) -> tuple[list[DocFile], list[SkippedFile]]:
-    """Read the Markdown files of ``doc_roots``, keeping readable UTF-8 files.
-
-    If a root is a directory, reads every Markdown file found by rglob, in
-    sorted order. If it is a single Markdown file, reads just that file.
-    Each file is read as UTF-8, and a leading UTF-8 BOM is stripped.
-
-    Returns a :class:`DocFile` for every file that reads, and a
-    :class:`SkippedFile` for every file that is unreadable or not UTF-8.
-    Each ``rel_path`` is the file's path relative to ``project_directory``, with
-    ``/`` separators on every platform.
-    """
-    files: list[DocFile] = []
+) -> tuple[dict[str, dict | None], list[SkippedFile]]:
+    """Read each file's headings once, in project-relative path order."""
+    files: dict[str, dict | None] = {}
     skipped: list[SkippedFile] = []
     for md_file, rel_path in root_files(
         roots=doc_roots, pattern="*.md", project_directory=project_directory
@@ -85,7 +85,7 @@ def read_doc_files(
         except (UnicodeDecodeError, OSError) as e:
             skipped.append(SkippedFile(path=rel_path, reason=failure_reason(error=e)))
             continue
-        files.append(DocFile(rel_path=rel_path, text=text))
+        files[rel_path] = _file_headings(text=text)
     return files, skipped
 
 
@@ -113,20 +113,180 @@ def _file_headings(*, text: str) -> dict | None:
     return _collapse_empty(mapping=file_dict)
 
 
-def build_docs_map(*, files: Iterable[DocFile]) -> dict:
-    """Build a nested dict from Markdown files.
+@dataclass(kw_only=True)
+class _Directory:
+    path: str
+    entries: dict
+    children: dict[str, _Directory]
+    file_count: int
 
-    Top-level keys are directory names (trailing "/") and file names, and each
-    file maps to its headings.
-    """
-    return nest_by_path(
-        entries=(
-            (doc_file.rel_path, _file_headings(text=doc_file.text))
-            for doc_file in files
-        )
+    @property
+    def direct_files(self) -> int:
+        return len(self.entries) - len(self.children)
+
+
+def _directory(*, path: str, entries: dict) -> _Directory:
+    children = {
+        key: _directory(path=f"{path}{key}", entries=value)
+        for key, value in entries.items()
+        if key.endswith("/")
+    }
+    return _Directory(
+        path=path,
+        entries=entries,
+        children=children,
+        file_count=len(entries)
+        - len(children)
+        + sum(child.file_count for child in children.values()),
     )
 
 
-def render_docs_map(*, mapping: dict) -> str:
-    """Render a docs map dict as a YAML string with an explanatory header."""
-    return render_yaml_tree(header=_DOCS_HEADER, mapping=mapping)
+def _directories(*, directory: _Directory) -> Iterator[_Directory]:
+    yield directory
+    for child in directory.children.values():
+        yield from _directories(directory=child)
+
+
+def _fold_order(*, directory: _Directory) -> Iterator[str]:
+    descendants = {
+        child.path: child
+        for branch in directory.children.values()
+        for child in _directories(directory=branch)
+    }
+    unfolded_children = {
+        path: len(child.children) for path, child in descendants.items()
+    }
+    ordered_paths = sorted(
+        descendants,
+        key=lambda path: (descendants[path].direct_files, path),
+        reverse=True,
+    )
+    ranks = {path: rank for rank, path in enumerate(ordered_paths)}
+    eligible = [ranks[path] for path, count in unfolded_children.items() if not count]
+    heapify(eligible)
+    while eligible:
+        path = ordered_paths[heappop(eligible)]
+        yield path
+        parent_path, slash, _name = path[:-1].rpartition("/")
+        parent = parent_path + slash
+        if parent in descendants:
+            unfolded_children[parent] -= 1
+            if not unfolded_children[parent]:
+                heappush(eligible, ranks[parent])
+
+
+def _file_count(*, count: int) -> str:
+    return f"{count} {'file' if count == 1 else 'files'}"
+
+
+def _without_headings(*, directory: _Directory, folded: set[str]) -> dict:
+    entries: dict = {}
+    for key in directory.entries:
+        child = directory.children.get(key)
+        if child is None:
+            entries[key] = None
+        elif child.path in folded:
+            entries[key] = _file_count(count=child.file_count)
+        else:
+            entries[key] = _without_headings(directory=child, folded=folded)
+    return entries
+
+
+def _render_reduced(*, entries: dict, extra_header: str = "") -> str:
+    # Keep counts on the same line so folding never increases the byte size.
+    return render_yaml_tree(
+        header=_MAP_HEADER + _FILES_HEADER + extra_header,
+        mapping=entries,
+        width=maxsize,
+    )
+
+
+def _fits(*, content: str) -> bool:
+    return len(content.encode("utf-8")) <= _MAP_BUDGET
+
+
+def _first_fitting_fold(*, directory: _Directory) -> str | None:
+    order = list(_fold_order(directory=directory))
+
+    def render_prefix(*, count: int) -> str:
+        return _render_reduced(
+            entries=_without_headings(directory=directory, folded=set(order[:count]))
+        )
+
+    # Each fold removes at least as many bytes as its count adds.
+    prefixes = range(1, len(order) + 1)
+    first = bisect_left(
+        prefixes, True, key=lambda count: _fits(content=render_prefix(count=count))
+    )
+    return render_prefix(count=prefixes[first]) if first < len(prefixes) else None
+
+
+def _counted_map(*, directory: _Directory) -> str:
+    direct = (
+        {"./": _file_count(count=directory.direct_files)}
+        if directory.direct_files
+        else {}
+    )
+    direct_header = _DIRECT_FILES_HEADER if direct else ""
+    children = {
+        key: _file_count(count=child.file_count)
+        for key, child in directory.children.items()
+    }
+    content = _render_reduced(entries=direct | children, extra_header=direct_header)
+    if _fits(content=content):
+        return content
+    return _render_reduced(
+        entries=direct,
+        extra_header=(
+            direct_header + f"# {len(children)} subdirectories are left out. "
+            "List this directory to find them.\n"
+        ),
+    )
+
+
+def _bounded_map(*, directory: _Directory) -> str:
+    content = render_yaml_tree(
+        header=_MAP_HEADER + _HEADINGS_HEADER, mapping=directory.entries
+    )
+    if _fits(content=content):
+        return content
+    content = _render_reduced(
+        entries=_without_headings(directory=directory, folded=set())
+    )
+    if _fits(content=content):
+        return content
+    return _first_fitting_fold(directory=directory) or _counted_map(directory=directory)
+
+
+def _map_stem(*, name: str) -> str:
+    encoded = name.encode("utf-8", errors="surrogatepass")
+    if (
+        name.startswith("~")
+        or name.lower().endswith(_MAP_SUFFIX)
+        or len(encoded) > 255 - len(_MAP_SUFFIX)
+    ):
+        return "~" + sha256(encoded).hexdigest()
+    return name
+
+
+def _map_path(*, directory: str) -> Path:
+    *parents, name = (_map_stem(name=part) for part in directory[:-1].split("/"))
+    return Path(*parents, name + _MAP_SUFFIX)
+
+
+def build_docs_index(
+    *, doc_roots: list[Path], project_directory: Path
+) -> tuple[str | None, dict[Path, str], list[SkippedFile]]:
+    """Return the project's map, directory maps by output path, and skipped files."""
+    if not doc_roots:
+        return None, {}, []
+    files, skipped = _read_doc_files(
+        doc_roots=doc_roots, project_directory=project_directory
+    )
+    root = _directory(path="", entries=nest_by_path(entries=files.items()))
+    maps = {
+        _map_path(directory=directory.path): _bounded_map(directory=directory)
+        for child in root.children.values()
+        for directory in _directories(directory=child)
+    }
+    return _bounded_map(directory=root), maps, skipped
