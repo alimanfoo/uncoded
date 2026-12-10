@@ -55,6 +55,9 @@ contract places it in a layer.
 directory. Every configured root must remain inside that directory after
 resolving symbolic links.
 
+The directory-map writer requires an ordinary output directory and treats
+symbolic links inside `.uncoded/docs/` as orphan files.
+
 `body` and `refs` find the project directory in the same way, and resolve their
 `--in` paths from the current working directory. An `--in` file must also be
 inside the project directory after resolving symbolic links. `refs` gives ty the

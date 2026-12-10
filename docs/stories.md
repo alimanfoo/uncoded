@@ -27,9 +27,9 @@ more detailed than the last, and stop as soon as it knows enough:
 3. `uncoded body`, for one symbol's definition, exactly as it is in the file.
 
 The documentation index gives the agent an overview of Markdown under the doc
-roots. The project map shows files and headings that fit in one read. An agent
-can zoom into folded directories before opening the files it needs. The code
-index keeps one namespace map for the whole project.
+roots. The project map shows files and headings that fit its byte budget. An
+agent can zoom into folded directories before opening the files it needs. The
+code index keeps one namespace map for the whole project.
 
 That uncoded raises recall and precision is a hypothesis. It has not yet been
 tested.

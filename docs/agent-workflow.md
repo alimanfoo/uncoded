@@ -42,10 +42,10 @@ directly. Free text and patterns still belong in a text search.
 ## Read documentation
 
 The project's docs map includes every indexed file and heading when they fit in
-one read. A large map can omit headings and fold directories into file counts.
-The agent reads a relevant folded directory's map under `.uncoded/docs/` and
-repeats until it finds the files it needs. A map that counts its own files under
-`./` or leaves out subdirectories directs the agent to list or search the
+its byte budget. A large map can omit headings and fold directories into file
+counts. The agent reads a relevant folded directory's map under `.uncoded/docs/`
+and repeats until it finds the files it needs. A map that counts its own files
+under `./` or leaves out subdirectories directs the agent to list or search the
 directory itself.
 
 Once the agent finds a file, it reads the relevant section. It searches across

@@ -361,11 +361,17 @@ class TestBuildDocsIndex:
     def test_signals_when_even_folded_subdirectories_exceed_budget(
         self, *, tmp_path, monkeypatch
     ):
-        monkeypatch.setattr(docs_map, "_MAP_BUDGET", 400)
+        monkeypatch.setattr(docs_map, "_MAP_BUDGET", 460)
         files = {f"section-{index:03}/page.md": "# Page" for index in range(20)}
         project_map, maps = _build_index(tmp_path=tmp_path, files=files)
-        assert yaml.safe_load(project_map) == {}
-        assert "20 subdirectories are left out" in project_map
+        children = yaml.safe_load(project_map)
+        assert 0 < len(children) < len(files)
+        assert children == {
+            f"section-{index:03}/": "1 file" for index in range(len(children))
+        }
+        assert (
+            f"{len(files) - len(children)} subdirectories are left out" in project_map
+        )
         assert len(maps) == 20
         assert yaml.safe_load(maps[Path("section-000.yaml")]) == {
             "page.md": {"Page": None}

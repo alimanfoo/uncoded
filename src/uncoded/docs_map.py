@@ -119,10 +119,18 @@ class _Directory:
     entries: dict
     children: dict[str, _Directory]
     file_count: int
+    minimum_body_bytes: int
 
     @property
     def direct_files(self) -> int:
         return len(self.entries) - len(self.children)
+
+
+def _minimum_heading_bytes(*, headings: dict | None) -> int:
+    return sum(
+        len(title) + 2 + _minimum_heading_bytes(headings=children)
+        for title, children in (headings or {}).items()
+    )
 
 
 def _directory(*, path: str, entries: dict) -> _Directory:
@@ -138,6 +146,17 @@ def _directory(*, path: str, entries: dict) -> _Directory:
         file_count=len(entries)
         - len(children)
         + sum(child.file_count for child in children.values()),
+        # Each key uses at least one byte per character, a colon and a newline.
+        minimum_body_bytes=sum(
+            len(key)
+            + 2
+            + (
+                children[key].minimum_body_bytes
+                if key in children
+                else _minimum_heading_bytes(headings=value)
+            )
+            for key, value in entries.items()
+        ),
     )
 
 
@@ -206,6 +225,14 @@ def _fits(*, content: str) -> bool:
 
 
 def _first_fitting_fold(*, directory: _Directory) -> str | None:
+    all_folded = _render_reduced(
+        entries=_without_headings(
+            directory=directory,
+            folded={child.path for child in directory.children.values()},
+        )
+    )
+    if not _fits(content=all_folded):
+        return None
     order = list(_fold_order(directory=directory))
 
     def render_prefix(*, count: int) -> str:
@@ -214,11 +241,11 @@ def _first_fitting_fold(*, directory: _Directory) -> str | None:
         )
 
     # Each fold removes at least as many bytes as its count adds.
-    prefixes = range(1, len(order) + 1)
+    prefixes = range(1, len(order))
     first = bisect_left(
         prefixes, True, key=lambda count: _fits(content=render_prefix(count=count))
     )
-    return render_prefix(count=prefixes[first]) if first < len(prefixes) else None
+    return render_prefix(count=prefixes[first]) if first < len(prefixes) else all_folded
 
 
 def _counted_map(*, directory: _Directory) -> str:
@@ -235,21 +262,33 @@ def _counted_map(*, directory: _Directory) -> str:
     content = _render_reduced(entries=direct | children, extra_header=direct_header)
     if _fits(content=content):
         return content
-    return _render_reduced(
-        entries=direct,
-        extra_header=(
-            direct_header + f"# {len(children)} subdirectories are left out. "
-            "List this directory to find them.\n"
-        ),
+    names = list(children)
+
+    def render_prefix(*, count: int) -> str:
+        omitted = len(names) - count
+        entries = direct | {name: children[name] for name in names[:count]}
+        return _render_reduced(
+            entries=entries,
+            extra_header=(
+                direct_header + f"# {omitted} subdirectories are left out. "
+                "List this directory to find them.\n"
+            ),
+        )
+
+    first_too_large = bisect_left(
+        range(len(names)),
+        True,
+        key=lambda count: not _fits(content=render_prefix(count=count)),
     )
+    return render_prefix(count=first_too_large - 1)
 
 
 def _bounded_map(*, directory: _Directory) -> str:
-    content = render_yaml_tree(
-        header=_MAP_HEADER + _HEADINGS_HEADER, mapping=directory.entries
-    )
-    if _fits(content=content):
-        return content
+    header = _MAP_HEADER + _HEADINGS_HEADER
+    if len(header.encode("utf-8")) + directory.minimum_body_bytes <= _MAP_BUDGET:
+        content = render_yaml_tree(header=header, mapping=directory.entries)
+        if _fits(content=content):
+            return content
     content = _render_reduced(
         entries=_without_headings(directory=directory, folded=set())
     )

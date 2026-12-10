@@ -6,11 +6,11 @@ This design answers [requirements.md](requirements.md), and it draws on
 ## The solution
 
 The documentation index becomes one docs map for each directory that holds
-Markdown under the doc roots, as well as the one for the project. Each fits in a
-single read for both Claude Code and Codex. Where a directory fits whole, its
-map is what today's docs map would be for it: every file and every heading.
-Where it doesn't, its map drops the headings, then folds directories into
-counts, from the bottom up, until it fits.
+Markdown under the doc roots, as well as the one for the project. Each has a
+byte budget sized for a single read in typical use. Where a directory fits
+whole, its map is what today's docs map would be for it: every file and every
+heading. Where it doesn't, its map drops the headings, then folds directories
+into counts, from the bottom up, until it fits.
 
 At session start, the agent reads the project's map, `.uncoded/docs.yaml`, as
 today. A folded directory says how many files it holds, and its own map shows it
@@ -55,10 +55,12 @@ encoded as `~` followed by the lowercase SHA-256 hex digest of its UTF-8 bytes.
 The last component then takes the `.yaml` suffix. The length rule leaves room
 for that suffix on filesystems with a 255-byte component limit.
 
-**The budget.** Each map is at most 24,000 bytes. Measured with OpenAI's
-`o200k_base` tokenizer, these files run at 3.1 to 4.1 bytes per token, so a full
-map is at most about 7,800 tokens. Codex cuts tool output at 10,000 tokens, and
-Claude Code's Read tool refuses files over 25,000.
+**The budget.** Each map is at most 24,000 bytes. On the motivating collection,
+OpenAI's `o200k_base` tokenizer measured 3.1 to 4.1 bytes per token, putting a
+typical full map at about 7,800 tokens against the 10,000-token Codex read limit
+used for the design. Token-dense names and headings can exceed a tool's token
+limit within the byte budget, so the skill tells the agent to continue by line
+range if its tool truncates a map.
 
 **The layout** is today's, a key hierarchy rendered by `yaml_tree`, with one
 addition. A folded directory has a value, its file count, where an unfolded one
@@ -125,14 +127,17 @@ The map of a directory takes the first rung that fits the budget:
    ```
 
 4. If the folded immediate subdirectories still exceed the budget, keep the
-   direct-file count when there are direct files. The header gives the number of
-   omitted subdirectories and tells the agent to list the directory. Those
+   direct-file count when there are direct files and keep the longest prefix of
+   the sorted subdirectories that fits. The header gives the number of omitted
+   subdirectories and tells the agent to list the directory. Those
    subdirectories still have maps, which the agent can look up by path.
 
 The fold order is computed from the eligible leaves and promoted parents.
 Reduced maps render without wrapping the fold counts, so each fold is at most
 the size of what it replaced. This lets the builder find the first fitting
-prefix of the fold order by binary search.
+prefix of the fold order by binary search. The builder skips that search when
+the completely folded directory is oversize. It also skips rendering a complete
+map when a lower bound computed from its keys exceeds the budget.
 
 ### Components
 
@@ -157,7 +162,9 @@ cli._sync_documentation_index
   `remove_file`, which prunes the directories it leaves empty, syncs the wanted
   files through `sync_file`, and returns the change count. In check mode it
   reports changes without writing. Docs maps use LF so their on-disk sizes use
-  the same byte count on every platform.
+  the same byte count on every platform. The directory walk reports scan
+  failures. Its roots must be ordinary directories, and links within the
+  directory are treated as orphan files.
 - **`cli.py`**: `_sync_documentation_index` writes the project's map to
   `.uncoded/docs.yaml`, as today, and passes the other maps to `sync_directory`
   on `.uncoded/docs/`. With no doc roots, it removes `docs.yaml`, as today, and

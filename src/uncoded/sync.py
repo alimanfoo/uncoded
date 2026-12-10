@@ -10,8 +10,8 @@ reports a change. That checks whether the generated files are current, and
 changes nothing.
 """
 
-from collections.abc import Generator, Mapping, Sequence
-from contextlib import contextmanager
+from collections.abc import Generator, Mapping, Sequence, Set
+from contextlib import contextmanager, suppress
 from pathlib import Path
 
 from uncoded.read_helpers import failure_reason
@@ -33,6 +33,22 @@ def _naming_failure(*, action: str, path: Path) -> Generator[None]:
     except (OSError, UnicodeDecodeError) as e:
         reason = failure_reason(error=e)
         raise FileSyncError(f"cannot {action} {path.as_posix()}: {reason}") from e
+
+
+def _read_existing(*, target: Path, newline: str | None) -> str | None:
+    if not target.exists():
+        return None
+    if newline is None:
+        return target.read_text(encoding="utf-8")
+    with target.open(encoding="utf-8", newline="") as existing:
+        return existing.read()
+
+
+def _report_write(*, path: Path, exists: bool, check: bool) -> None:
+    if exists:
+        print(f"{'Would update' if check else 'Updated'} {path.as_posix()}")
+    else:
+        print(f"{'Would write' if check else 'Wrote'} {path.as_posix()}")
 
 
 def sync_file(
@@ -58,17 +74,14 @@ def sync_file(
     """
     target = project_directory / path
     with _naming_failure(action="read", path=path):
-        existing = target.read_text(encoding="utf-8") if target.exists() else None
-    if existing == content:
+        existing = _read_existing(target=target, newline=newline)
+    if existing == content.replace("\n", newline or "\n"):
         return False
     if not check:
         with _naming_failure(action="write", path=path):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(content, encoding="utf-8", newline=newline)
-    if existing is None:
-        print(f"{'Would write' if check else 'Wrote'} {path.as_posix()}")
-        return True
-    print(f"{'Would update' if check else 'Updated'} {path.as_posix()}")
+    _report_write(path=path, exists=existing is not None, check=check)
     return True
 
 
@@ -100,25 +113,75 @@ def sync_directory(
     check: bool,
 ) -> int:
     """Sync files relative to an owned directory and remove its orphan files."""
-    directory = project_directory / path
+    wanted = {path / name: content for name, content in files.items()}
+    existing, orphans, blockers = _scan_directory(
+        path=path, project_directory=project_directory, wanted=wanted.keys()
+    )
     changes = sum(
         remove_file(path=orphan, project_directory=project_directory, check=check)
-        for orphan in sorted(
-            entry.relative_to(project_directory)
-            for entry in directory.rglob("*")
-            if entry.is_file() and entry.relative_to(directory) not in files
-        )
+        for orphan in sorted(orphans)
     )
-    return changes + sum(
-        sync_file(
-            path=path / name,
+    if not check:
+        for blocker in blockers:
+            with (
+                _naming_failure(action="remove", path=blocker),
+                suppress(FileNotFoundError),
+            ):
+                (project_directory / blocker).rmdir()
+    for name, content in wanted.items():
+        if check and name not in existing:
+            _report_write(path=name, exists=False, check=True)
+            changes += 1
+            continue
+        changes += sync_file(
+            path=name,
             content=content,
             project_directory=project_directory,
             check=check,
             newline="\n",
         )
-        for name, content in files.items()
-    )
+    return changes
+
+
+def _scan_directory(
+    *, path: Path, project_directory: Path, wanted: Set[Path]
+) -> tuple[set[Path], list[Path], list[Path]]:
+    entries = _walk_directory(path=path, project_directory=project_directory)
+    existing: set[Path] = set()
+    orphans: list[Path] = []
+    blockers: list[Path] = []
+    for directory, names in entries:
+        if any(part in wanted for part in (directory, *directory.parents)):
+            blockers.append(directory)
+        for name in names:
+            entry = directory / name
+            if entry in wanted and not (project_directory / entry).is_symlink():
+                existing.add(entry)
+            else:
+                orphans.append(entry)
+    return existing, orphans, blockers
+
+
+def _walk_directory(
+    *, path: Path, project_directory: Path
+) -> Generator[tuple[Path, list[str]]]:
+    """Walk an owned directory bottom-up, with links listed as files."""
+    if any((project_directory / part).is_symlink() for part in (path, *path.parents)):
+        raise FileSyncError(f"cannot scan {path.as_posix()}: symbolic link in path")
+
+    directory = project_directory / path
+    errors: list[OSError] = []
+    with _naming_failure(action="scan", path=path):
+        try:
+            directory.stat()
+        except FileNotFoundError:
+            return
+        for current, _children, names in directory.walk(
+            top_down=False, on_error=errors.append
+        ):
+            yield current.relative_to(project_directory), names
+        if errors:
+            raise errors[0]
 
 
 def remove_file(
@@ -146,7 +209,7 @@ def remove_file(
     target = project_directory / path
     parents = target.relative_to(project_directory).parents[:-1]
     with _naming_failure(action="remove", path=path):
-        if not target.exists():
+        if not target.exists() and not target.is_symlink():
             return False
         if not check:
             target.unlink()

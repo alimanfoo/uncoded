@@ -1605,6 +1605,112 @@ class TestSyncDocRoots:
         assert (maps / "docs/new/nested.yaml").is_file()
         assert _run(monkeypatch=monkeypatch, arguments=["check"]) == 0
 
+    def test_check_detects_maps_with_noncanonical_line_endings(
+        self, *, tmp_path, monkeypatch, capsys
+    ):
+        _init_doc_project(tmp_path=tmp_path, monkeypatch=monkeypatch)
+        assert _run(monkeypatch=monkeypatch, arguments=["sync"]) == 0
+        for name in (".uncoded/docs.yaml", ".uncoded/docs/docs.yaml"):
+            path = tmp_path / name
+            content = path.read_bytes()
+            changed = content.replace(b"\n", b"\r\n")
+            path.write_bytes(changed)
+            capsys.readouterr()
+
+            assert _run(monkeypatch=monkeypatch, arguments=["check"]) == 1
+            assert f"Would update {name}" in capsys.readouterr().out
+            assert path.read_bytes() == changed
+
+            assert _run(monkeypatch=monkeypatch, arguments=["sync"]) == 0
+            assert path.read_bytes() == content
+
+    def test_check_reports_replacement_of_orphan_tree_with_map(
+        self, *, tmp_path, monkeypatch, capsys
+    ):
+        _init_doc_project(tmp_path=tmp_path, monkeypatch=monkeypatch)
+        blocked = tmp_path / ".uncoded/docs/docs.yaml"
+        (blocked / "empty").mkdir(parents=True)
+        orphan = blocked / "stray.txt"
+        orphan.write_text("stray", encoding="utf-8")
+
+        assert _run(monkeypatch=monkeypatch, arguments=["check"]) == 1
+        output = capsys.readouterr().out
+        assert "Would remove .uncoded/docs/docs.yaml/stray.txt" in output
+        assert "Would write .uncoded/docs/docs.yaml\n" in output
+        assert orphan.is_file()
+        assert (blocked / "empty").is_dir()
+
+        assert _run(monkeypatch=monkeypatch, arguments=["sync"]) == 0
+        assert yaml.safe_load(blocked.read_bytes()) == {
+            "guide.md": {"Guide": {"Setup": None}}
+        }
+        assert _run(monkeypatch=monkeypatch, arguments=["check"]) == 0
+
+    @pytest.mark.parametrize("command", ["check", "sync"])
+    def test_reports_directory_scan_errors(
+        self, *, tmp_path, monkeypatch, capsys, command
+    ):
+        _init_doc_project(tmp_path=tmp_path, monkeypatch=monkeypatch)
+        assert _run(monkeypatch=monkeypatch, arguments=["sync"]) == 0
+        capsys.readouterr()
+
+        def deny_scan(*args, **kwargs):
+            kwargs["on_error"](PermissionError(13, "Permission denied"))
+            return iter(())
+
+        with mock.patch.object(Path, "walk", side_effect=deny_scan):
+            assert _run(monkeypatch=monkeypatch, arguments=[command]) == 1
+        assert (
+            capsys.readouterr().err
+            == "Error: cannot scan .uncoded/docs: Permission denied\n"
+        )
+
+    @pytest.mark.parametrize("command", ["check", "sync"])
+    def test_refuses_to_follow_a_linked_map_root(
+        self, *, tmp_path, monkeypatch, capsys, command
+    ):
+        _init_doc_project(tmp_path=tmp_path, monkeypatch=monkeypatch)
+        unrelated = tmp_path / "unrelated"
+        unrelated.mkdir()
+        keep = unrelated / "keep.txt"
+        keep.write_text("keep", encoding="utf-8")
+        index = tmp_path / ".uncoded"
+        index.mkdir()
+        (index / "docs").symlink_to(unrelated, target_is_directory=True)
+
+        assert _run(monkeypatch=monkeypatch, arguments=[command]) == 1
+        assert (
+            capsys.readouterr().err
+            == "Error: cannot scan .uncoded/docs: symbolic link in path\n"
+        )
+        assert keep.read_text(encoding="utf-8") == "keep"
+        assert not (unrelated / "docs.yaml").exists()
+
+    def test_replaces_linked_orphan_map_entries(self, *, tmp_path, monkeypatch):
+        _init_doc_project(
+            tmp_path=tmp_path, monkeypatch=monkeypatch, doc_roots=("docs/topic",)
+        )
+        unrelated = tmp_path / "unrelated"
+        unrelated.mkdir()
+        keep = unrelated / "topic.yaml"
+        keep.write_text("keep", encoding="utf-8")
+        maps = tmp_path / ".uncoded/docs"
+        maps.mkdir(parents=True)
+        (maps / "docs").symlink_to(unrelated, target_is_directory=True)
+        (maps / "docs.yaml").symlink_to(unrelated / "missing.yaml")
+
+        assert _run(monkeypatch=monkeypatch, arguments=["check"]) == 1
+        assert (maps / "docs").is_symlink()
+        assert (maps / "docs.yaml").is_symlink()
+        assert _run(monkeypatch=monkeypatch, arguments=["sync"]) == 0
+        assert not (maps / "docs").is_symlink()
+        assert not (maps / "docs.yaml").is_symlink()
+        assert yaml.safe_load((maps / "docs/topic.yaml").read_bytes()) == {
+            "guide.md": {"Guide": {"Setup": None}}
+        }
+        assert keep.read_text(encoding="utf-8") == "keep"
+        assert not (unrelated / "missing.yaml").exists()
+
     def test_doc_only_does_not_write_namespace_map(self, *, tmp_path, monkeypatch):
         _init_doc_project(tmp_path=tmp_path, monkeypatch=monkeypatch)
         assert _run(monkeypatch=monkeypatch, arguments=["sync"]) == 0
