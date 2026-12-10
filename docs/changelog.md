@@ -20,6 +20,11 @@ includes it. Each entry links the pull request that made the change.
 
 ## Unreleased
 
+## [7.0.0](https://github.com/alimanfoo/uncoded/releases/tag/v7.0.0) — 2026-12-10
+
+Before upgrading, follow
+[Upgrading from version 6 to version 7](upgrading.md#from-version-6-to-version-7).
+
 ### Breaking
 
 - The project's docs map at `.uncoded/docs.yaml` fits within 24,000 bytes. Large

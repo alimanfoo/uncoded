@@ -1,4 +1,7 @@
-"""Marker completeness: the maps, the stubs and the skills carry GENERATED_MARKER."""
+"""Marker completeness: the namespace map, the stubs and the skills carry the marker.
+
+The docs maps' marker is checked in test_docs_map.py.
+"""
 
 from uncoded.extract import PythonFile
 from uncoded.markers import GENERATED_MARKER

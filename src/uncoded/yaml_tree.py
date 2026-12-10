@@ -1,4 +1,4 @@
-"""Shared nesting and YAML rendering for pure-key-hierarchy tree maps."""
+"""Shared nesting and YAML rendering for the namespace map and the docs maps."""
 
 from collections.abc import Iterable
 
