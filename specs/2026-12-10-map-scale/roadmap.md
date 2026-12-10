@@ -41,10 +41,10 @@ rename and the code map's layout.
 without line wrapping, the fold rule with its running total, the `./` counts,
 and building the project's map and every directory map with plain `D.yaml`
 paths. `docs_map.py` keeps reading files and extracting headings and calls
-`map_tree` with the docs header and the noun `headings`. `_Directory`, the
-rungs, `_without_headings` and the binary search go, and so does the cliff. Each
-kind of map has one fixed header, which includes the `./` line. The namespace
-map keeps rendering one complete map, through `map_tree`'s renderer. The
+`map_tree` with the docs header and the noun `heading`. `_Directory`, the rungs,
+`_without_headings` and the binary search go, and so does the cliff. Each kind
+of map has one fixed header, which includes the `./` line. The namespace map
+keeps rendering one complete map, through `map_tree`'s renderer. The
 import-linter contract follows the module rename. The docs map's entry in
 `docs/concepts.md`, the story "The agent answers a question about the
 documentation", the doc skill's zoom step, `docs/architecture.md` and the
@@ -109,7 +109,7 @@ The code skill still says to read `code.yaml` in full.
 ## 5. Code directory maps and zooming
 
 **Delivers.** `code_map.py` passes its tree to `map_tree`'s builder with the
-code header and the noun `symbols`. `cli._sync_code_index` writes `code.yaml`
+code header and the noun `symbol`. `cli._sync_code_index` writes `code.yaml`
 with LF line endings and passes the directory maps and the stubs, merged, to
 `sync_directory` on `.uncoded/code/`. The code skill gains the zoom step, "a
 missing map or stub means sync", and the dispatch rule's exception for a name

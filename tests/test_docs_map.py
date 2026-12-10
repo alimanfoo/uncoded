@@ -426,12 +426,3 @@ class TestBuildDocsIndex:
         project_map, maps = _build_index(tmp_path=tmp_path, files=files)
         assert yaml.safe_load(project_map) == expected
         assert len(maps) == 20
-
-
-def test_map_tree_keeps_an_empty_file_mapping_at_its_rendered_size(*, monkeypatch):
-    tree = {"doc.md": {}}
-    _set_budget(monkeypatch=monkeypatch, mapping=tree)
-    project_map, _ = map_tree.build_maps(
-        tree=tree, header=docs_map._MAP_HEADER, noun="heading"
-    )
-    assert yaml.safe_load(project_map) == tree

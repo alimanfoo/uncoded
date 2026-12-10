@@ -82,7 +82,7 @@ def _entry_bytes(
     if isinstance(value, dict):
         # PyYAML puts the first child of an explicit key beside its colon,
         # replacing the newline and the child's whole indent with one space.
-        return size - 2 * (depth + 1) * explicit_key if value else size + len(" {}")
+        return size - 2 * (depth + 1) * explicit_key
     return size
 
 
@@ -90,7 +90,6 @@ def _entry_bytes(
 class _Fold:
     level: int
     parent_entries: dict
-    children: dict
     hidden: int
     pending: int
 
@@ -107,7 +106,6 @@ def _measure(
     size = 0 if entries else len("{}\n")
     count = 0
     for key, children in entries.items():
-        path = (*parent_path, key)
         level = (
             _DIRECTORY_LEVEL
             if parent_level == _DIRECTORY_LEVEL and key.endswith("/")
@@ -118,6 +116,7 @@ def _measure(
         )
         hidden = 0
         if children:
+            path = (*parent_path, key)
             child_bytes, hidden = _measure(
                 entries=children,
                 parent_path=path,
@@ -129,7 +128,6 @@ def _measure(
             folds[path] = _Fold(
                 level=level,
                 parent_entries=entries,
-                children=children,
                 hidden=hidden,
                 pending=sum(bool(child) for child in children.values()),
             )
@@ -142,7 +140,11 @@ def _measure(
 def _fold_order(*, folds: dict[_KeyPath, _Fold]) -> Iterator[_KeyPath]:
     ordered = sorted(
         folds,
-        key=lambda path: (folds[path].level, len(folds[path].children), path),
+        key=lambda path: (
+            folds[path].level,
+            len(folds[path].parent_entries[path[-1]]),
+            path,
+        ),
         reverse=True,
     )
     ranks = {path: rank for rank, path in enumerate(ordered)}
@@ -167,12 +169,13 @@ def _fold_entry(*, path: _KeyPath, fold: _Fold, noun: str, key_sizes: _KeySizes)
     singular = "file" if fold.level == _DIRECTORY_LEVEL else noun
     value = _count(count=fold.hidden, singular=singular, plural=f"{singular}s")
     key = path[-1]
+    children = fold.parent_entries[key]
     depth = len(path) - 1
     before = _entry_bytes(
-        key=key, value=fold.children, depth=depth, key_sizes=key_sizes
+        key=key, value=children, depth=depth, key_sizes=key_sizes
     ) + sum(
         _entry_bytes(key=child, value=entry, depth=depth + 1, key_sizes=key_sizes)
-        for child, entry in fold.children.items()
+        for child, entry in children.items()
     )
     fold.parent_entries[key] = value
     after = _entry_bytes(key=key, value=value, depth=depth, key_sizes=key_sizes)
@@ -225,8 +228,9 @@ def _directories(*, entries: dict, path: Path) -> Iterator[tuple[Path, dict]]:
 def build_maps(*, tree: dict, header: str, noun: str) -> tuple[str, dict[Path, str]]:
     """Build a bounded map for the project and each of its directories.
 
-    The tree comes from ``nest_by_path``. The noun names a single entry inside
-    a file. Directory map paths are relative to the maps' output directory.
+    The tree comes from ``nest_by_path`` and uses None at its leaves. The noun
+    names a single entry inside a file. Directory map paths are relative to the
+    maps' output directory.
     """
     key_sizes: _KeySizes = {}
     project = _bounded_map(tree=tree, header=header, noun=noun, key_sizes=key_sizes)

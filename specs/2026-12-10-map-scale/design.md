@@ -144,10 +144,10 @@ read_helpers.root_files: skips paths with a .yaml or .pyi directory, reports the
 
 - **`map_tree`** (foundation) replaces `yaml_tree.py`. It nests file entries by
   path, applies the fold rule, and renders every map. It takes the tree, the
-  header and the noun for folds inside files (`symbols` or `headings`). It
-  returns the project's map and the directory maps, keyed by path relative to
-  the output directory. It tells files from directories by the trailing `/` on
-  directory keys, so it needs no other parameter.
+  header and the noun for folds inside files (`symbol` or `heading`). It returns
+  the project's map and the directory maps, keyed by path relative to the output
+  directory. It tells files from directories by the trailing `/` on directory
+  keys, so it needs no other parameter.
 - **`code_map.py`** (middle) is `namespace_map.py` renamed. It keeps
   `_file_entry` and calls `map_tree`.
 - **`docs_map.py`** (middle) keeps file reading and heading extraction, and
