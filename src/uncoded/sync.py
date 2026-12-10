@@ -12,6 +12,7 @@ changes nothing.
 
 from collections.abc import Generator, Mapping, Sequence, Set
 from contextlib import contextmanager, suppress
+from dataclasses import dataclass
 from pathlib import Path
 
 from uncoded.read_helpers import failure_reason
@@ -23,6 +24,14 @@ class FileSyncError(Exception):
     The message names the file, relative to the project directory, what
     could not be done to it, and why.
     """
+
+
+@dataclass(frozen=True, kw_only=True)
+class FileContent:
+    """Text and newline policy for a file in a generated directory."""
+
+    text: str
+    newline: str | None
 
 
 @contextmanager
@@ -105,15 +114,11 @@ def sync_generated_file(
 def sync_directory(
     *,
     path: Path,
-    files: Mapping[Path, str],
+    files: Mapping[Path, FileContent],
     project_directory: Path,
     check: bool,
-    newline: str | None,
 ) -> int:
-    """Sync files relative to an owned directory and remove its orphan files.
-
-    Pass ``newline`` through to :func:`sync_file` for each file.
-    """
+    """Sync files relative to an owned directory and remove its orphan files."""
     wanted = {path / name: content for name, content in files.items()}
     existing, orphans, blockers = _scan_directory(
         path=path, project_directory=project_directory, wanted=wanted.keys()
@@ -136,10 +141,10 @@ def sync_directory(
             continue
         changes += sync_file(
             path=name,
-            content=content,
+            content=content.text,
             project_directory=project_directory,
             check=check,
-            newline=newline,
+            newline=content.newline,
         )
     return changes
 

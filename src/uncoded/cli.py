@@ -27,7 +27,13 @@ from uncoded.refs import TyError, find_refs
 from uncoded.resolver import NamePath, SymbolNotFoundError, UnsupportedNamePathError
 from uncoded.skill import SKILL_DIRECTORIES, agent_instructions, sync_skills
 from uncoded.stubs import render_stubs
-from uncoded.sync import FileSyncError, sync_directory, sync_file, sync_generated_file
+from uncoded.sync import (
+    FileContent,
+    FileSyncError,
+    sync_directory,
+    sync_file,
+    sync_generated_file,
+)
 
 
 def _warn_skipped(*, skipped: dict[str, str]) -> None:
@@ -75,10 +81,12 @@ def _sync_code_index(
     )
     changes += sync_directory(
         path=Path(".uncoded/code"),
-        files=render_stubs(python_files=python_files),
+        files={
+            name: FileContent(text=text, newline=None)
+            for name, text in render_stubs(python_files=python_files).items()
+        },
         project_directory=project_directory,
         check=check,
-        newline=None,
     )
     return changes, skipped
 
@@ -99,10 +107,12 @@ def _sync_documentation_index(
     )
     changes += sync_directory(
         path=DOCS_MAP_DIRECTORY,
-        files=directory_maps,
+        files={
+            name: FileContent(text=text, newline="\n")
+            for name, text in directory_maps.items()
+        },
         project_directory=project_directory,
         check=check,
-        newline="\n",
     )
     return changes, skipped
 
