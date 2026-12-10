@@ -1,23 +1,10 @@
-"""File-reading helpers and the record of a path skipped during indexing."""
+"""Discover files, read sources and describe read failures."""
 
 import io
 import tokenize
-from dataclasses import dataclass
 from pathlib import Path
 
 _RESERVED_DIRECTORY_SUFFIXES = (".yaml", ".pyi")
-
-
-@dataclass(frozen=True)
-class SkippedPath:
-    """A file or directory skipped during indexing, and why.
-
-    ``path`` is relative to the project directory, with
-    ``/`` separators on every platform.
-    """
-
-    path: str
-    reason: str
 
 
 def _reserved_directory(*, relative_file: Path) -> Path | None:
@@ -33,8 +20,8 @@ def _reserved_directory(*, relative_file: Path) -> Path | None:
 
 def root_files(
     *, roots: list[Path], pattern: str, project_directory: Path
-) -> tuple[list[tuple[Path, str]], list[SkippedPath]]:
-    """List matching files and the outermost reserved directories they are in.
+) -> tuple[list[tuple[Path, str]], dict[str, str]]:
+    """List matching files and map outermost reserved directories to reasons.
 
     A file root lists itself. A directory root lists files that match the
     pattern. Files and skips are each listed once, in project-relative path
@@ -59,9 +46,8 @@ def root_files(
         f"its name ends in {' or '.join(_RESERVED_DIRECTORY_SUFFIXES)}, "
         "which the index reserves"
     )
-    return [(path, relative) for relative, path in sorted(paths.items())], [
-        SkippedPath(path=path, reason=reason) for path in sorted(reserved_paths)
-    ]
+    matches = [(path, relative) for relative, path in sorted(paths.items())]
+    return matches, dict.fromkeys(sorted(reserved_paths), reason)
 
 
 def read_source_text(*, path: Path) -> str:

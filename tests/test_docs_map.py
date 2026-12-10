@@ -168,7 +168,7 @@ class TestReadDocFiles:
             doc_roots=[tmp_path / "docs"], project_directory=tmp_path
         )
         assert list(results) == ["docs/guide/good.md"]
-        assert [s.path for s in skipped] == ["docs/guide/bad.md"]
+        assert list(skipped) == ["docs/guide/bad.md"]
 
     def test_skips_unreadable_file_with_reason(self, *, tmp_path):
         # A directory whose name ends in .md cannot be read as a file. The
@@ -179,9 +179,9 @@ class TestReadDocFiles:
             doc_roots=[tmp_path / "docs"], project_directory=tmp_path
         )
         assert results == {}
-        assert [s.path for s in skipped] == ["docs/notes.md"]
-        assert skipped[0].reason
-        assert str(tmp_path) not in skipped[0].reason
+        assert list(skipped) == ["docs/notes.md"]
+        assert skipped["docs/notes.md"]
+        assert str(tmp_path) not in skipped["docs/notes.md"]
 
     def test_single_file_root_unreadable_is_skipped(self, *, tmp_path):
         # When the single-file root itself is unreadable, nothing is read and
@@ -191,7 +191,7 @@ class TestReadDocFiles:
         bad.write_bytes(b"\xff\xfe not utf-8")
         results, skipped = _read_doc_files(doc_roots=[bad], project_directory=tmp_path)
         assert results == {}
-        assert [s.path for s in skipped] == ["docs/bad.md"]
+        assert list(skipped) == ["docs/bad.md"]
 
     def test_bom_prefixed_file_heading_appears(self, *, tmp_path):
         # A UTF-8 BOM before the first heading must not suppress it.

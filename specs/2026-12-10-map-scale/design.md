@@ -166,11 +166,11 @@ read_helpers.root_files: skips paths with a .yaml or .pyi directory, reports the
 - **`read_helpers.root_files`** skips any file whose project-relative path has a
   directory component ending in `.yaml` or `.pyi`, in any case. It returns the
   outermost such directory as skipped, once, with the reason "its name ends in
-  .yaml or .pyi, which the index reserves". Both readers use `SkippedPath` for
-  these directories and for files they couldn't read or parse. `_warn_skipped`
-  reports and counts each path once, including when both readers report it. A
-  map can't clash with a stub, because a map is `X.yaml` for a directory `X` and
-  a stub is `Y.pyi` for a file `Y.py`.
+  .yaml or .pyi, which the index reserves". Both readers return a dictionary of
+  paths to reasons, including files they couldn't read or parse. `_sync` merges
+  the dictionaries so `_warn_skipped` reports and counts each path once. A map
+  can't clash with a stub, because a map is `X.yaml` for a directory `X` and a
+  stub is `Y.pyi` for a file `Y.py`.
 - The import-linter contract renames `namespace_map` to `code_map` and
   `yaml_tree` to `map_tree`.
 

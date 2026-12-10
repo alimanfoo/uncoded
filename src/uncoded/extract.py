@@ -12,7 +12,6 @@ from uncoded.ast_helpers import (
     property_kind,
 )
 from uncoded.read_helpers import (
-    SkippedPath,
     failure_reason,
     read_source_text,
     root_files,
@@ -235,13 +234,10 @@ def _extract_python_file(*, source: str, rel_path: str) -> PythonFile:
 
 def read_python_files(
     *, source_roots: list[Path], project_directory: Path
-) -> tuple[list[PythonFile], list[SkippedPath]]:
-    """Read every Python file under ``source_roots`` that has symbols.
+) -> tuple[list[PythonFile], dict[str, str]]:
+    """Read indexed Python files with symbols and report reasons for skipped paths.
 
-    Returns the :class:`PythonFile` of every readable, parseable file that has
-    symbols, and a :class:`SkippedPath` for files that cannot be read or
-    parsed and reserved directories. Each ``rel_path`` is the file's path
-    relative to ``project_directory``.
+    Each reported path is relative to ``project_directory``.
 
     Source files are read under their declared PEP 263 encoding, UTF-8
     default. A file is skipped when it fails to read (OSError,
@@ -256,12 +252,12 @@ def read_python_files(
         try:
             source = read_source_text(path=py_file)
         except (OSError, UnicodeDecodeError, SyntaxError) as e:
-            skipped.append(SkippedPath(path=rel_path, reason=failure_reason(error=e)))
+            skipped[rel_path] = failure_reason(error=e)
             continue
         try:
             python_file = _extract_python_file(source=source, rel_path=rel_path)
         except SyntaxError as e:
-            skipped.append(SkippedPath(path=rel_path, reason=failure_reason(error=e)))
+            skipped[rel_path] = failure_reason(error=e)
             continue
         if python_file.symbols:
             python_files.append(python_file)

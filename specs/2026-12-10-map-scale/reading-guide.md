@@ -85,24 +85,14 @@ first rung that fits `_MAP_BUDGET`:
 
 The binary search assumes the map shrinks as more is folded. The comment in
 `_render_reduced` gives the reason: without line wrapping, a fold that only adds
-a count can't grow the map. The known exception is a fold that has to spell out
-an escaped map path, so `_first_fitting_fold` splits the order into spans at
-those folds and searches each span.
+a count can't grow the map. `_first_fitting_fold` searches the full order.
 
 ## Map paths
 
-Read `_map_path`, `_map_stem` and `_Directory.fold_value` in `docs_map.py`. The
-map of directory `D/` is at `.uncoded/docs/D.yaml`, mirroring the doc tree. A
-component that starts with `~`, ends in `.yaml` regardless of case, or exceeds
-250 UTF-8 bytes is replaced by `~` and its SHA-256, so that a map file `a.yaml`
-can't clash with a directory named `a.yaml/`. When any component of a
-directory's map path is escaped, `fold_value` writes the map's path into the
-fold, because the agent can't derive it. The hashing rule in `_map_stem` is on
-the ledger in `docs/special-cases.md`. Writing the path into the fold isn't,
-because the "Docs map" entry in `docs/concepts.md` states it as a rule.
-`test_fold_names_its_map_when_its_own_component_is_escaped` and
-`test_fold_names_its_map_when_an_ancestor_is_escaped` in
-`tests/test_docs_map.py` pin it.
+Read `build_docs_index` in `docs_map.py`. The map of directory `D/` is at
+`.uncoded/docs/D.yaml`, mirroring the doc tree, so each fold needs only a count.
+`root_files` in `read_helpers.py` skips directories ending in `.yaml` or `.pyi`
+regardless of case, reserving those suffixes for generated files.
 
 `DOCS_MAP_DIRECTORY` is the only output directory this knows about. A folded
 directory in the namespace map would need its own maps somewhere, with the same
@@ -161,11 +151,10 @@ those Markdown files.
 `code_navigation.md` tells the agent to read the namespace map "once, in full,
 at session start". Its dispatch rule sends a symbol name to the index, never to
 grep. `doc_navigation.md` already describes zooming: read the project map, then
-`.uncoded/docs/<directory>.yaml` or the path a fold gives, and search across the
-files for anything spanning directories. It also says to read on by line range
-if a tool cuts a map off, because 24,000 bytes isn't guaranteed to be under
-every tool's token limit. `consistency_review.md` reads the namespace map in
-full.
+`.uncoded/docs/<project-relative-directory>.yaml`, and search across the files
+for anything spanning directories. It also says to read on by line range if a
+tool cuts a map off, because 24,000 bytes isn't guaranteed to be under every
+tool's token limit. `consistency_review.md` reads the namespace map in full.
 
 ## The constraints
 

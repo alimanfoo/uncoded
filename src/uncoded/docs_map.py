@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 from markdown_it import MarkdownIt
 
 from uncoded.markers import GENERATED_MARKER
-from uncoded.read_helpers import SkippedPath, failure_reason, root_files
+from uncoded.read_helpers import failure_reason, root_files
 from uncoded.yaml_tree import nest_by_path, render_yaml_tree
 
 if TYPE_CHECKING:
@@ -74,7 +74,7 @@ def _collapse_empty(*, mapping: dict) -> dict | None:
 
 def _read_doc_files(
     *, doc_roots: list[Path], project_directory: Path
-) -> tuple[dict[str, dict | None], list[SkippedPath]]:
+) -> tuple[dict[str, dict | None], dict[str, str]]:
     """Read each file's headings once, in project-relative path order."""
     files: dict[str, dict | None] = {}
     markdown_files, skipped = root_files(
@@ -84,7 +84,7 @@ def _read_doc_files(
         try:
             text = md_file.read_text(encoding="utf-8-sig")
         except (UnicodeDecodeError, OSError) as e:
-            skipped.append(SkippedPath(path=rel_path, reason=failure_reason(error=e)))
+            skipped[rel_path] = failure_reason(error=e)
             continue
         files[rel_path] = _file_headings(text=text)
     return files, skipped
@@ -292,10 +292,10 @@ def _bounded_map(*, directory: _Directory) -> str:
 
 def build_docs_index(
     *, doc_roots: list[Path], project_directory: Path
-) -> tuple[str | None, dict[Path, str], list[SkippedPath]]:
+) -> tuple[str | None, dict[Path, str], dict[str, str]]:
     """Return the project's map, directory maps by output path, and skipped paths."""
     if not doc_roots:
-        return None, {}, []
+        return None, {}, {}
     files, skipped = _read_doc_files(
         doc_roots=doc_roots, project_directory=project_directory
     )
