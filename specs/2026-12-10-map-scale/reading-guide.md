@@ -96,8 +96,9 @@ blockers, which are directories sitting where a wanted file must go. It removes
 orphans through `remove_file`, which prunes directories it leaves empty. Then it
 removes blockers from the bottom up and writes wanted files through `sync_file`.
 In check mode it reports and changes nothing. `_walk_directory` refuses
-directory junctions before it descends into them. It refuses a symbolic link in
-the output path and treats a symbolic link inside the directory as an orphan.
+directory junctions before it descends into them and refuses symbolic links in
+the output path. `_scan_directory` treats symbolic links inside the directory as
+orphans.
 
 The docs side writes `.uncoded/docs.yaml` with `newline="\n"`, and the earlier
 design says this keeps on-disk sizes equal on every platform. The code side
