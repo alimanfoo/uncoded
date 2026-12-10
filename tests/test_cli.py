@@ -1646,12 +1646,16 @@ class TestSyncDocRoots:
         _init_doc_project(tmp_path=tmp_path, monkeypatch=monkeypatch)
         assert _run(monkeypatch=monkeypatch, arguments=["sync"]) == 0
         capsys.readouterr()
+        generated = tmp_path.resolve() / ".uncoded/docs"
+        walk = Path.walk
 
         def deny_scan(*args, **kwargs):
+            if args[0] != generated:
+                return walk(*args, **kwargs)
             kwargs["on_error"](PermissionError(13, "Permission denied"))
             return iter(())
 
-        with mock.patch.object(Path, "walk", side_effect=deny_scan):
+        with mock.patch.object(Path, "walk", autospec=True, side_effect=deny_scan):
             assert _run(monkeypatch=monkeypatch, arguments=[command]) == 1
         assert (
             capsys.readouterr().err
