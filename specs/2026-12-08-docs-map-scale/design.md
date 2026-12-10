@@ -5,31 +5,20 @@ This design answers [requirements.md](requirements.md), and it draws on
 
 ## The solution
 
-The documentation index becomes one **view** for each directory that holds
-Markdown under the doc roots, plus one for the project as a whole. A view is two
-files, and each fits in a single read for both Claude Code and Codex:
+The documentation index becomes one docs map for each directory that holds
+Markdown under the doc roots, as well as the one for the project. Each fits in a
+single read for both Claude Code and Codex. Where a directory fits whole, its
+map is what today's docs map would be for it: every file and every heading.
+Where it doesn't, its map drops the headings, then folds directories into
+counts, from the bottom up, until it fits.
 
-- a **docs map** (`map.yaml`), which shows where things are. Where the whole
-  directory fits, it is today's docs map: every file and every heading. Where it
-  doesn't, it drops headings, and then folds directories into counts, from the
-  bottom up, until it fits.
-- a **vocabulary** (`vocabulary.txt`), which shows what words to search for. It
-  lists the words the directory's Markdown uses, drawn from the full text, most
-  widespread first, cut at the budget. A capped vocabulary says so.
+At session start, the agent reads the project's map, `.uncoded/docs.yaml`, as
+today. A folded directory says how many files it holds, and its own map shows it
+in more detail. The agent zooms by reading that map, until it has found the
+files it needs, then reads and greps them as today.
 
-At session start, the agent reads the project's view. To narrow down, it reads
-the view of a directory that looks relevant. To find things, it greps the docs
-with the collection's own words, across the whole collection.
-
-The idea comes from a library. Shelf order shows where things are, along one
-dimension, and a subject index brings together everything on a subject, wherever
-it sits. The directory tree is the shelf order, and the docs map shows it. The
-vocabulary is the subject index, without locators, because grep is the lookup.
-Each directory's vocabulary is a higher-resolution subject index for that part
-of the collection.
-
-Everything is deterministic and static. `uncoded sync` writes every view, and
-there is no new command.
+Everything is deterministic and static. `uncoded sync` writes every map, and
+there is no new command. A small project's `docs.yaml` is what it is today.
 
 ## Design models
 
@@ -37,40 +26,45 @@ These models are a starting point. Planning and implementation may revise them.
 
 ### What the agent sees
 
-Views mirror the doc directories under `.uncoded/docs/`, as stubs mirror the
-source tree under `.uncoded/stubs/`:
+The project's map stays at `.uncoded/docs.yaml`. The map of a directory `D`
+under it is at `.uncoded/docs/D.yaml`, so the maps mirror the doc directories as
+stubs mirror the source tree:
 
 ```text
-.uncoded/docs/map.yaml                  # the project's view
-.uncoded/docs/vocabulary.txt
-.uncoded/docs/projects/map.yaml         # the view of projects/
-.uncoded/docs/projects/vocabulary.txt
+.uncoded/docs.yaml                      # the project
+.uncoded/docs/projects.yaml             # projects/
+.uncoded/docs/projects/big-plan.yaml    # projects/big-plan/
 ```
 
 Every directory on the path from the project directory to an indexed Markdown
-file has a view: the directories that hold one, the directories above them, such
-as `docs/a/` when only `docs/a/b/x.md` exists, and the directories between the
-project directory and a doc root, such as `src/` for the doc root `src/uncoded`.
-When the doc roots hold no readable Markdown, the project's view is still
-written, with an empty map and an empty vocabulary.
+file has a map. That covers three kinds of directory:
 
-**The budget.** Each file is at most 24,000 bytes. Measured with OpenAI's
+- the directories that hold one;
+- the directories above them, such as `docs/a/` when only `docs/a/b/x.md`
+  exists;
+- the directories between the project directory and a doc root, such as `src/`
+  for the doc root `src/uncoded`.
+
+When the doc roots hold no readable Markdown, the project's map is still
+written, with an empty body, as today.
+
+**The budget.** Each map is at most 24,000 bytes. Measured with OpenAI's
 `o200k_base` tokenizer, these files run at 3.1 to 4.1 bytes per token, so a full
-file is at most about 7,800 tokens. Codex cuts tool output at 10,000 tokens, and
+map is at most about 7,800 tokens. Codex cuts tool output at 10,000 tokens, and
 Claude Code's Read tool refuses files over 25,000.
 
-**`map.yaml`** keeps today's layout, a key hierarchy rendered by `yaml_tree`,
-with one addition. A folded directory has a value, its file count, where an
-unfolded one has children. Its header carries the provenance marker, as every
-generated file does, and says what the map leaves out. At rung 2 and below it
-says that headings are left out, so a file shown without headings is not taken
-for a file that has none:
+**The layout** is today's, a key hierarchy rendered by `yaml_tree`, with one
+addition. A folded directory has a value, its file count, where an unfolded one
+has children. The header carries the provenance marker, as today, and says what
+the map leaves out. Where headings were dropped, it says so, so a file shown
+without headings is not taken for a file that has none:
 
 ```yaml
 # Docs map of projects/, for agent orientation.
 # Generated by uncoded — do not edit; regeneration overwrites.
 # Headings are left out: this directory's headings did not fit. Read the files.
-# A directory shown with a count is folded: read .uncoded/docs/<its path>/map.yaml.
+# A directory shown with a count is folded: read its own map, at
+# .uncoded/docs/<its path>.yaml.
 big-plan/:
   AGENTS.md:
   log/: 396 files
@@ -80,42 +74,27 @@ small-project/:
     2026-11-02-1203.md:
 ```
 
-**`vocabulary.txt`** has a header, then one lowercased word per line, most
-widespread first. The header carries the provenance marker, and says how many of
-the words used by at least two files it lists, so a capped list says so:
-
-```text
-# Vocabulary of projects/, for agent orientation.
-# Generated by uncoded — do not edit; regeneration overwrites.
-# 2,544 of 14,314 words used by at least two files, most widespread first.
-the
-and
-sequencing
-budget
-...
-```
-
 ### The agent's workflow
 
 The doc navigation skill tells the agent to do this:
 
 1. **At session start**, run `uv run uncoded sync`, then read
-   `.uncoded/docs/map.yaml` and `.uncoded/docs/vocabulary.txt`.
-2. **To find documents**, grep the docs case-insensitively, across the whole
-   collection, with the task's own words and related words from the vocabulary.
-3. **To narrow down**, read the view of a directory that looks relevant, at
-   `.uncoded/docs/<directory>/`, and take its words back to step 2. A folded
-   directory, or a capped vocabulary, means a deeper view has more.
-4. **With the files found**, read them or grep within them, as today.
-5. **After changing indexed Markdown**, sync again, as today.
+   `.uncoded/docs.yaml`.
+2. **To narrow down**, read the map of a folded directory that looks relevant,
+   at `.uncoded/docs/<its path>.yaml`, and repeat while it folds something
+   relevant.
+3. **With the files found**, read them, or grep within them, as today. To find
+   what a map can't show, such as everything that mentions a name, grep the docs
+   across the whole collection.
+4. **After changing indexed Markdown**, sync again, as today.
 
-The skill also says what a missing view means: the directory holds no Markdown
-under a doc root, or the index is stale. And it says "read the file" rather than
+The skill also says what a missing map means: the directory holds no Markdown
+under a doc root, or the index is stale. It says "read the file" rather than
 naming a tool, so the same text works for Claude Code and Codex.
 
-### The selection rules
+### The selection rule
 
-**The docs map of a directory** takes the first rung that fits the budget:
+The map of a directory takes the first rung that fits the budget:
 
 1. Every directory, file and heading beneath it. This is today's docs map.
 2. Every directory and file, without headings. Then, while it doesn't fit, fold
@@ -128,66 +107,44 @@ naming a tool, so the same text works for Claude Code and Codex.
 3. If it still doesn't fit with every subdirectory folded, the directory's own
    files are too many to list. The map replaces them with a `./` key whose value
    is their count, and keeps its folded subdirectories, which can still be
-   zoomed. `./` is not a fold: no deeper view stands behind it, and the header
-   says so, telling the agent to list the directory itself, or grep it. The
-   directory's vocabulary still covers every file.
+   zoomed. `./` is not a fold: no deeper map stands behind it, and the header
+   says so, telling the agent to list the directory itself, or grep it.
 
    ```yaml
    ./: 3000 files
    2026-01/: 12 files
    ```
 
-**The vocabulary of a directory**, in the terms scikit-learn's `CountVectorizer`
-uses (`binary=True`, `min_df=2`, `max_features`), without depending on it:
-
-- **Text.** For each Markdown file beneath the directory, the `text` and
-  `code_inline` tokens of markdown-it's CommonMark parse, the parse the docs map
-  already uses: headings, paragraphs, lists, link text and inline code. Fenced
-  and indented code blocks, link URLs and image alt text are not text. The
-  CommonMark preset parses neither tables nor front matter, so their words come
-  through as paragraph or heading text, and count.
-- **Words.** Matches of `(?u)\b\w\w+\b`, lowercased: scikit-learn's default
-  token pattern.
-- **Score.** The number of files beneath the directory that use the word.
-- **Selection.** Words used by at least two files, highest score first, ties in
-  alphabetical order, as many as fit in the budget.
-
-The vocabulary has no stop list and no upper cut. Function words sit at the top
-of every list and cost about 1 KB. An upper cut would drop a small collection's
-core words: over half of uncoded's own docs use `uncoded`, `stubs` and `python`.
-
-Headings and words differ on purpose. The map shows each heading's raw text,
-backticks included, as today. The vocabulary is made of words.
-
 ### Components
 
 ```text
 cli._sync_documentation_index
-  ├─ docs_map: read files, parse each once, build every view → {path: content}
-  │    └─ yaml_tree: render each map.yaml
-  └─ sync.sync_directory(".uncoded/docs", {path: content}, check)
-       ├─ sync_file for each view file
+  ├─ docs_map: read files, parse each once, build every map → {path: content}
+  │    └─ yaml_tree: render each map
+  ├─ sync_generated_file(".uncoded/docs.yaml", the project's map)
+  └─ sync.sync_directory(".uncoded/docs", {path: content} of the other maps)
+       ├─ sync_file for each map
        └─ remove_file for every other file under .uncoded/docs/
 ```
 
 - **`docs_map.py`** (middle layer) builds the documentation index. It reads the
-  Markdown files under the doc roots, as today. One markdown-it parse per file
-  gives two things: the heading tree, and the words the file uses. From those it
-  builds every view, by the rules above, and returns a mapping from each view
-  file's path, relative to `.uncoded/docs/`, to its content, with the files it
-  skipped. It writes nothing. `cli.py` calls that one entry point, so `DocFile`
-  becomes the parsed file's record, used only within `docs_map`. The entry
-  point's name and signature are for the plan.
-- **`yaml_tree.py`** (foundation) renders each `map.yaml` unchanged. A fold is a
-  string value, which PyYAML writes as it is.
+  Markdown files under the doc roots and parses each once for its heading tree,
+  as today. From those it builds every map, by the rule above, and returns the
+  project's map, a mapping from each other map's path, relative to
+  `.uncoded/docs/`, to its content, and the files it skipped. It writes nothing.
+  `cli.py` calls that one entry point, so `DocFile` is used only within
+  `docs_map`. The entry point's name and signature are for the plan.
+- **`yaml_tree.py`** (foundation) renders each map unchanged. A fold is a string
+  value, which PyYAML writes as it is.
 - **`sync.py`** (foundation) gains `sync_directory`. It takes a directory, the
   files that belong in it, and `check`. It writes each through `sync_file`,
   removes every other file under the directory through `remove_file`, which
   prunes the directories it leaves empty, and returns the change count. In check
   mode it reports and changes nothing.
-- **`cli.py`**: `_sync_documentation_index` passes `docs_map`'s mapping to
-  `sync_directory` on `.uncoded/docs/`, or an empty mapping when there are no
-  doc roots, which removes every view.
+- **`cli.py`**: `_sync_documentation_index` writes the project's map to
+  `.uncoded/docs.yaml`, as today, and passes the other maps to `sync_directory`
+  on `.uncoded/docs/`. With no doc roots, it removes `docs.yaml`, as today, and
+  passes an empty mapping, which removes every other map.
 - **`doc_navigation.md`** is rewritten to the workflow above.
 
 The import-linter layers are unchanged.
@@ -197,48 +154,37 @@ The import-linter layers are unchanged.
 The collection is the private one in the requirements: 926 Markdown files in
 about 190 directories, with names changed here. The agent's task is to draft the
 next update for a small project, `projects/small-project/`. These figures come
-from a throwaway prototype of the rules, with a 30 KB map budget and a 20 KB
-vocabulary budget, before the single 24 KB budget.
+from a throwaway prototype of the rule, with a 30 KB budget, before the 24 KB
+one.
 
-1. **Session start.** The agent syncs and reads the project's view. The map is
-   rung 2, 24 KB with one fold, `projects/big-plan/log/: 396 files`. It lists
-   every other file by name, including `projects/small-project/AGENTS.md` and
-   its two log files. The vocabulary holds 2,544 of 14,314 words, from `the`
-   down to words used in about 27 files. `governance` is in it. The small
-   project's own name, used in 17 files, is not.
-2. **The small project's folder.** From the map the agent reads the three files
-   in `projects/small-project/`. That directory's map adds nothing, since the
-   project's map already showed them. Its vocabulary is 33 words, mostly
-   function words, but including `steering`, `council` and `emeritus`.
+1. **Session start.** The agent syncs and reads `.uncoded/docs.yaml`. It is rung
+   2, 24 KB with one fold, `projects/big-plan/log/: 396 files`. It lists every
+   other file by name, including `projects/small-project/AGENTS.md` and its two
+   log files. Today's 330 KB map could not be read at all.
+2. **The small project's folder.** From the map, the agent reads the three files
+   in `projects/small-project/`.
 3. **Collection-wide recall.** The agent greps the whole collection for the
-   small project's name and finds 17 more files outside its folder: people's
+   small project's name, and finds 17 more files outside its folder: people's
    meeting notes and reviews, a page of collaborators, and parts of the big
-   plan. Grep, not a view, does this collocation.
-4. **The vocabulary gap.** The update has to cover who is involved, and the
-   agent's word is "governance". At 31 files, it mostly finds other
-   organisations. The vocabulary of `projects/small-project/` holds the
-   collection's own words, `steering`, `council` and `emeritus`, which are below
-   the cut in the project's view. Grepping the collection for `steering` finds
-   22 files, and `council` 9.
-5. **Drafting.** The agent reads the files it found, and drafts.
+   plan.
+4. **Drafting.** The agent reads the files it found, and drafts.
 
-The map got the agent to the folder. Grep did the collecting. The vocabulary
-mattered where the agent's words weren't the collection's.
+The map got the agent to the folder, and grep did the collecting. A gap between
+the agent's words and the collection's, such as "governance" for "steering
+council", is outside this design, as the requirements say.
 
-For uncoded's own docs, the project's `map.yaml` is rung 1, byte for byte
-today's `docs.yaml` below the header, and its vocabulary is complete at 1,111
-words in 8 KB.
+For uncoded's own docs, the project's map is rung 1, byte for byte today's
+`docs.yaml` below the header.
 
 ## What changes, and what's removed
 
-- **`.uncoded/docs.yaml` is no longer written.** The project's `map.yaml` takes
-  its place. This keeps one shape for every view, with no special file for the
-  project. A copy left by an older version stays until the developer deletes it.
-  It is git-ignored, and the skill no longer points at it, so `upgrading.md`
-  says to delete it, and sync carries no clean-up code.
-- **The skill's "read once, in full" becomes "read the project's view, and
-  zoom".** This narrows an instruction and changes the layout of a generated
-  file, so it is a major release, as the requirements accept.
+- **The project's map keeps its path, `.uncoded/docs.yaml`.** A small project
+  sees no change but the header. The map of a directory `D` is at
+  `.uncoded/docs/D.yaml`, so the project's map is the same rule with `D` empty.
+- **The skill's "read once, in full" becomes "read the project's map, and zoom
+  into folded directories".** This narrows an instruction, and folds change the
+  map's layout by giving keys a value, so it is a major release, as the
+  requirements accept.
 - **The code index is left alone.** Only the documentation index uses
   `sync_directory`. Stubs keep `_remove_orphan_stubs`, which does the same job
   for `.pyi` files, so for now there are two ways to keep a mirrored directory
@@ -249,9 +195,8 @@ words in 8 KB.
   ask for, so the question of what "heading level" means, Markdown level or
   nesting, goes away with it.
 - **Documents that change:**
-  - `docs/concepts.md`: the docs map becomes one per directory, and "vocabulary"
-    and "view" are new terms. Existing terms can't say "the words a directory's
-    Markdown uses" or "the pair of files for a directory".
+  - `docs/concepts.md`: the docs map becomes one per directory. No new concept
+    is needed: a folded directory is a directory shown with its count.
   - `docs/stories.md`: "Why uncoded exists", "The agent starts a session" and
     "The agent answers a question about the documentation", plus a sentence
     naming the asymmetry with the namespace map, which stays one file.
@@ -261,40 +206,32 @@ words in 8 KB.
 
 ## Alternatives we rejected
 
-- **A command that serves views on request**, such as
-  `uncoded docs <dir> --depth N`. A view that depends only on its directory can
+- **A vocabulary for each directory**: the words its Markdown uses, drawn from
+  the full text, most widespread first. It would show the agent the collection's
+  own words, but the only case it helped in was one we set up, and nothing
+  showed agents miss documents for want of words. It cost a new concept, a word
+  list per directory and a skill step that depends on agents using it. For a
+  large knowledge base, a local semantic search tool such as
+  [qmd](https://github.com/tobi/qmd) closes that gap better, outside uncoded.
+- **A command that serves maps on request**, such as
+  `uncoded docs <dir> --depth N`. A map that depends only on its directory can
   be computed at sync, so a command would add a contract surface and lose
   `uncoded check` for nothing.
 - **A uniform depth cut.** It is fair, but one large branch sets the depth for
-  everyone. On the private collection the project's view used 5 KB of a 30 KB
+  everyone. On the private collection the project's map used 5 KB of a 30 KB
   budget.
 - **Folding the biggest directory first, top down.** An ancestor is always
   bigger than its descendants, so it folded `projects/` whole and hid 803 files
   behind one line.
 - **Labels on folds.** Words beside each folded directory, chosen by keyness or
-  tf-idf. Each variant leaked function words somewhere, and the per-directory
-  vocabulary does the job without a scoring formula.
-- **An upper frequency cut, or a stop list.** Luhn's upper cut drops a small
-  collection's core words, and a stop list is English-only.
-- **Locators in the vocabulary.** A term-to-directories index duplicates what
-  grep answers for free, and costs most of the budget.
-- **Counting a heading use twice.** At the private collection's root it swapped
-  about 50 of 2,544 words, generic prose for topic words, and only in the few
-  vocabularies that are capped. It cost a second word set per file and a made-up
-  factor. It can come back if a measurement shows heading words matter.
-- **Headings as the only source of words.** On the private collection,
-  three-quarters of the useful words never appear in a heading.
+  tf-idf. Each variant leaked function words somewhere, and they belong to the
+  vocabulary idea above.
 - **`tree --filelimit`.** With `--prune`, its folds vanish without a marker, it
   counts entries rather than documents, and it isn't installed everywhere.
 
 ## Open questions
 
-- **The hypothesis.** The design bets that an agent searches better given the
-  collection's vocabulary. Nothing tests that yet. The skill's wording is the
-  main lever.
 - **Claude's tokenizer** was not measured. The 24 KB budget is sized from
   OpenAI's, and Claude Code's limit is far higher.
-- **Scripts without spaces.** `\w\w+` treats a run of Chinese or Japanese text
-  as one word. Collections in those scripts would get poor vocabularies.
 - **The cliff.** A directory near the budget loses all its headings at once when
   it crosses. We accepted this, and nothing measures how often it happens.

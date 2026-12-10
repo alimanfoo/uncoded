@@ -16,10 +16,14 @@ agent missing a doc yet.
 The general problem is how to deal with large, hierarchical documentation
 collections. I'd like the best possible global overview, with ways to locate the
 relevant regions and then zoom in progressively. Something like Google Maps, but
-for an agent searching docs. The docs index has two jobs: to help the agent find
-the relevant documents, and to show it the main vocabulary in use, so that when
-it greps it knows more words to grep for. The agent's goal is to find all the
-relevant information.
+for an agent searching docs. The docs map's job is to help the agent find the
+relevant documents. Where the headings fit, they also show it the vocabulary in
+use. The agent's goal is to find all the relevant information.
+
+I'm not trying to close the gap between the agent's words and the collection's,
+where the agent searches for "governance" and the docs say "steering council".
+For a large knowledge base, a dedicated local search tool that matches on
+meaning, such as qmd, does that better, and it's outside uncoded.
 
 ## How do I see it working?
 
@@ -38,21 +42,20 @@ documents in a collection too big to read whole.
    how much is there, such as "this directory, 40 files, 600 headings, not
    expanded".
 3. From that, the agent picks the regions that look relevant to its task.
-4. It asks for a view of one of those directories, down to a deeper heading
-   level. It can ask for any directory at any heading level.
+4. It reads the view of one of those directories, which shows as much of that
+   directory as fits. Every directory has one.
 5. It repeats until it has found the files it needs.
 6. From there it reads and greps those files with its own tools, as it would any
    file. Zooming is only for locating relevant files. It doesn't go inside a
    file.
 
-The outcome is that the agent knows which documents are relevant, and knows the
-collection's own terms, without ever having to read something it can't take in.
+The outcome is that the agent knows which documents are relevant, without ever
+having to read something it can't take in.
 
-**A zoomed view that's still too big.** The agent asks for a directory at a
-heading level that would be too big to read. It still gets a view that fits,
-with whatever was left out marked the same way, so it can zoom in further. It
-never gets a flood it has to abandon, and it never gets a silent cut that it
-might take for the whole.
+**A zoomed view that's still too big.** The agent reads the view of a directory
+too big to show whole. It still gets a view that fits, with whatever was left
+out marked the same way, so it can zoom in further. It never gets a flood it has
+to abandon, and it never gets a silent cut that it might take for the whole.
 
 This changes three stories in docs/stories.md. "Why uncoded exists" says the
 docs map gives every heading under the doc roots. In "The agent starts a
@@ -70,8 +73,8 @@ in the docs.
 
 It has to work for both Claude Code and Codex. "Fits in one read" means fits
 under the read limit of each, so the smaller one wins. Claude Code's Read tool
-limit is about 25,000 tokens, and I don't need a view much smaller than
-whichever limit applies.
+limit is about 25,000 tokens, and Codex cuts tool output at 10,000 tokens, so
+Codex's limit applies. I don't need a view much smaller than that.
 
 A small collection still gets a complete overview: all docs, all headings.
 
@@ -96,10 +99,6 @@ such as "who has worked on this project?", where the answer sits under headings
 in lots of files, one per person, each in its own directory. I don't know how
 often questions are like that compared with questions inside one region. RAPTOR
 found that seeing every level at once beat walking down the tree level by level,
-which suggests zooming in could miss cross-cutting answers. That's probably
-something to find out by watching agents.
-
-What Codex's read limit actually is, and so how big a view can be.
-
-What should happen when the agent asks for a directory that doesn't exist or
-isn't under the doc roots, or for a heading level that makes no sense.
+which suggests zooming in could miss cross-cutting answers. For now the agent
+greps the whole collection for those. That's probably something to find out by
+watching agents.
