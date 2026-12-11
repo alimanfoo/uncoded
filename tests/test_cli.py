@@ -230,7 +230,7 @@ class TestSyncApplyMode:
             assert (index / f"code/src/{package}/api.pyi").is_file()
         assert _run(monkeypatch=monkeypatch, arguments=["check"]) == 0
 
-    def test_removes_stray_non_stub_file_in_stubs_directory(
+    def test_removes_stray_non_stub_file_in_code_index_directory(
         self, *, tmp_path, monkeypatch, capsys
     ):
         _init_source_project(tmp_path=tmp_path, monkeypatch=monkeypatch)
@@ -860,10 +860,10 @@ def _make_roots(*, tmp_path, monkeypatch, roots):
 
 
 class TestGeneratedFileThatCannotBeUsed:
-    def test_sync_stops_with_one_line_when_stubs_directory_cannot_be_scanned(
+    def test_sync_stops_with_one_line_when_code_index_directory_cannot_be_scanned(
         self, *, tmp_path, monkeypatch, capsys
     ):
-        # A file where the stubs directory should be fails on every system,
+        # A file where .uncoded/code/ should be fails on every system,
         # with a reason that differs between them.
         _init_source_project(tmp_path=tmp_path, monkeypatch=monkeypatch)
         (tmp_path / "src" / "mod.py").write_text("def f(): pass\n", encoding="utf-8")

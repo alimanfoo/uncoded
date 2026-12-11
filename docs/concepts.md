@@ -158,6 +158,8 @@ from the project directory to an indexed Python file has a map under
 `.uncoded/code/`, at the directory's project-relative path with `.yaml`
 appended.
 
+Replaces: "namespace map".
+
 ### Docs map
 
 A **docs map** is a YAML file that shows the indexed Markdown files beneath a

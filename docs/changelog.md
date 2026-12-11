@@ -20,6 +20,11 @@ includes it. Each entry links the pull request that made the change.
 
 ## Unreleased
 
+## [8.0.0](https://github.com/alimanfoo/uncoded/releases/tag/v8.0.0) — 2026-12-11
+
+Before upgrading, follow
+[Upgrading from version 7 to version 8](upgrading.md#from-version-7-to-version-8).
+
 ### Breaking
 
 - Both indexes skip files beneath directories whose names end in `.yaml` or
