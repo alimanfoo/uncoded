@@ -1,7 +1,7 @@
 """Content-aware file writes with an optional check-only mode.
 
 Every generated file routes through :func:`sync_file` or
-:func:`remove_file`. The helpers write only when content changes. When
+:func:`_remove_file`. The helpers write only when content changes. When
 ``check=True``, they report the prospective action without touching disk.
 
 ``check=True`` is what powers ``uncoded check``: the same pipeline runs, but
@@ -101,7 +101,7 @@ def sync_generated_file(
 ) -> bool:
     """Write a generated file, or remove it when there is no content."""
     if content is None:
-        return remove_file(path=path, project_directory=project_directory, check=check)
+        return _remove_file(path=path, project_directory=project_directory, check=check)
     return sync_file(
         path=path,
         content=content,
@@ -124,7 +124,7 @@ def sync_directory(
         path=path, project_directory=project_directory, wanted=wanted.keys()
     )
     changes = sum(
-        remove_file(path=orphan, project_directory=project_directory, check=check)
+        _remove_file(path=orphan, project_directory=project_directory, check=check)
         for orphan in sorted(orphans)
     )
     if not check:
@@ -202,7 +202,7 @@ def _check_scan_path(*, path: Path, project_directory: Path) -> None:
         )
 
 
-def remove_file(
+def _remove_file(
     *,
     path: Path,
     project_directory: Path,

@@ -3,7 +3,7 @@ from unittest import mock
 
 import pytest
 
-from uncoded.sync import FileSyncError, remove_file, sync_file
+from uncoded.sync import FileSyncError, _remove_file, sync_file
 
 
 class TestSyncFile:
@@ -73,32 +73,32 @@ class TestRemoveFile:
     def test_removes_existing_file(self, *, tmp_path):
         path = tmp_path / "out.txt"
         path.write_text("data", encoding="utf-8")
-        changed = remove_file(path=path, project_directory=tmp_path)
+        changed = _remove_file(path=path, project_directory=tmp_path)
         assert changed is True
         assert not path.exists()
 
     def test_changes_nothing_when_absent(self, *, tmp_path):
         path = tmp_path / "missing.txt"
-        changed = remove_file(path=path, project_directory=tmp_path)
+        changed = _remove_file(path=path, project_directory=tmp_path)
         assert changed is False
 
     def test_check_mode_does_not_remove(self, *, tmp_path):
         path = tmp_path / "out.txt"
         path.write_text("data", encoding="utf-8")
-        changed = remove_file(path=path, project_directory=tmp_path, check=True)
+        changed = _remove_file(path=path, project_directory=tmp_path, check=True)
         assert changed is True
         assert path.exists()
 
     def test_check_mode_reports_no_change_when_absent(self, *, tmp_path):
         path = tmp_path / "missing.txt"
-        changed = remove_file(path=path, project_directory=tmp_path, check=True)
+        changed = _remove_file(path=path, project_directory=tmp_path, check=True)
         assert changed is False
 
     def test_removes_each_parent_left_empty_up_to_project_directory(self, *, tmp_path):
         path = tmp_path / "a" / "b" / "out.txt"
         path.parent.mkdir(parents=True)
         path.write_text("data", encoding="utf-8")
-        remove_file(path=path, project_directory=tmp_path)
+        _remove_file(path=path, project_directory=tmp_path)
         assert not (tmp_path / "a").exists()
         assert tmp_path.is_dir()
 
@@ -107,7 +107,7 @@ class TestRemoveFile:
         path.parent.mkdir(parents=True)
         path.write_text("data", encoding="utf-8")
         (tmp_path / "a" / "keep.txt").write_text("keep", encoding="utf-8")
-        remove_file(path=path, project_directory=tmp_path)
+        _remove_file(path=path, project_directory=tmp_path)
         assert not (tmp_path / "a" / "b").exists()
         assert (tmp_path / "a" / "keep.txt").exists()
 
@@ -116,7 +116,7 @@ class TestRemoveFile:
         (tmp_path / "link").symlink_to(tmp_path / "real", target_is_directory=True)
         path = tmp_path / "link" / "out.txt"
         path.write_text("data", encoding="utf-8")
-        remove_file(path=path, project_directory=tmp_path)
+        _remove_file(path=path, project_directory=tmp_path)
         assert not path.exists()
         assert (tmp_path / "link").is_symlink()
 
@@ -124,14 +124,14 @@ class TestRemoveFile:
         path = tmp_path / "out.txt"
         path.write_text("data", encoding="utf-8")
         with pytest.raises(ValueError, match="is not in the subpath"):
-            remove_file(path=path, project_directory=tmp_path / "project")
+            _remove_file(path=path, project_directory=tmp_path / "project")
         assert path.exists()
 
     def test_check_mode_keeps_parent_directories(self, *, tmp_path):
         path = tmp_path / "a" / "out.txt"
         path.parent.mkdir()
         path.write_text("data", encoding="utf-8")
-        remove_file(path=path, project_directory=tmp_path, check=True)
+        _remove_file(path=path, project_directory=tmp_path, check=True)
         assert path.exists()
 
 
@@ -161,7 +161,7 @@ class TestFileThatCannotBeUsed:
         # that differs between them.
         (tmp_path / "out.txt").mkdir()
         with pytest.raises(FileSyncError) as exc_info:
-            remove_file(path=Path("out.txt"), project_directory=tmp_path)
+            _remove_file(path=Path("out.txt"), project_directory=tmp_path)
         message = str(exc_info.value)
         assert message.startswith("cannot remove out.txt: ")
         assert "Errno" not in message
@@ -175,7 +175,7 @@ class TestFileThatCannotBeUsed:
             mock.patch.object(Path, "rmdir", side_effect=failure),
             pytest.raises(FileSyncError) as exc_info,
         ):
-            remove_file(path=path, project_directory=tmp_path)
+            _remove_file(path=path, project_directory=tmp_path)
         assert str(exc_info.value) == "cannot remove a: Permission denied"
         assert capsys.readouterr().out == "Removed a/out.txt\n"
 
@@ -224,7 +224,7 @@ class TestRemoveFileProjectDirectoryAnchor:
         target.parent.mkdir(parents=True)
         target.write_text("data", encoding="utf-8")
 
-        changed = remove_file(path=rel, project_directory=tmp_path)
+        changed = _remove_file(path=rel, project_directory=tmp_path)
         assert changed is True
         assert not target.exists()
         assert "Removed nested/out.txt" in capsys.readouterr().out
