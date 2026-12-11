@@ -11,6 +11,17 @@ symbols are classes, functions, methods, properties, `type` statements, and
 assignments in a module or class body. If it's a pattern, regex, or free-text
 phrase, use grep.**
 
+This dispatch rule applies to every tool call where you find code. The
+pretrained reflex for "find X" is grep, and that reflex is wrong when you know
+the symbol's file. Reaching for `grep -rn 'def parse_config'` to read a
+function's definition is a case for `uncoded body`. Reaching for
+`grep -rn 'validate_input'` to check callers before a refactor is a case for
+`uncoded refs`. Reaching for `grep` then `Edit` to delete a symbol is a case for
+`uncoded refs` to confirm the symbol is unused, then `Edit`. The grep version of
+any of these is noisier and less reliable. Grep matches comments, strings, and
+unrelated member access. Grep misses re-exports, so caller and delete checks
+come back incomplete. Grep forces offset arithmetic to slice a definition.
+
 If the maps you have read leave you without a file for a symbol's name, search
 the code for its definition. Use the resulting file and name path with
 `uncoded body` or `uncoded refs`.
@@ -32,6 +43,11 @@ Each code map is at most 24,000 bytes. The project's map lists every indexed
 symbol when they fit. In a larger project it shows the structure with counts
 where details are folded. If your tool truncates a map, read the rest by line
 range.
+
+Without the code map and its relevant folds, "find X" answers come from
+pretrained guesses about what a project like this probably contains. Reading the
+map and following relevant folds grounds those answers in the project's actual
+structure and symbols.
 
 **Step 2: Zoom into relevant folds.** A key with a count is folded. Keys are
 relative to the directory the map describes. For a folded directory, read
