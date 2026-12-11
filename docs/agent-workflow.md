@@ -7,9 +7,8 @@ agent follows this workflow during a task.
 ## Start a task
 
 The agent runs `uncoded sync`, so that the index is current. It then loads
-`.uncoded/namespace.yaml` in full to learn the Python symbols that exist. For a
-documentation task, it starts with the project's docs map at
-`.uncoded/docs.yaml`.
+`.uncoded/code.yaml` for an overview of the Python code. For a documentation
+task, it starts with the project's docs map at `.uncoded/docs.yaml`.
 
 Navigation skills load once per session. Their instructions apply throughout the
 session.
@@ -20,12 +19,14 @@ The agent adds detail only when the task needs it. This progressive disclosure
 keeps broad work on compact views and limits source reads to the implementations
 that matter.
 
-1. The namespace map shows every indexed symbol and its file. It is often enough
-   for questions about structure or where a feature lives.
-2. The file's stub under `.uncoded/stubs/` adds imports, parameter names and
-   annotations, return types, and assignments. It omits parameter defaults,
-   decorators, docstrings, and function bodies. It is often enough for questions
-   about names and types.
+1. The project's code map shows the indexed files and symbols that fit. A count
+   on a key marks a fold. The agent reads a relevant folded directory's map at
+   `.uncoded/code/<project-relative-directory>.yaml` and repeats as needed. If a
+   map counts files or subdirectories under `./`, the agent lists the directory.
+2. The file's stub under `.uncoded/code/` adds imports, parameter names and
+   annotations, return types, and assignments. It shows the symbols of a folded
+   file or class. It omits parameter defaults, decorators, docstrings, and
+   function bodies.
 3. `uncoded body` returns one symbol's exact source when the task needs it:
 
 ```sh
@@ -37,16 +38,18 @@ This example assumes `greet` is defined in `src/greetings.py`. For a method, use
 supported symbols and paths.
 
 A file with no indexed symbols has no stub, so the agent reads the file
-directly. Free text and patterns still belong in a text search.
+directly. The agent uses text search for free text, patterns, and symbol names
+whose files it could not place from the maps it read.
 
 ## Read documentation
 
 The project's docs map includes every indexed file and heading when they fit in
-its byte budget. A large map can omit headings and fold directories into file
-counts. The agent reads a relevant folded directory's map under
-`.uncoded/docs/`, using the path in the fold when given. It repeats until it
-finds the files it needs. If the map counts files or subdirectories under `./`,
-the agent lists or searches the directory itself.
+its byte budget. A count on a directory, file or heading marks a fold. For a
+relevant folded directory the agent reads
+`.uncoded/docs/<project-relative-directory>.yaml`. It repeats until it finds the
+files it needs. For a folded file or heading it reads the Markdown file. If the
+map counts files or subdirectories under `./`, the agent lists or searches the
+directory itself.
 
 Once the agent finds a file, it reads the relevant section. It searches across
 the Markdown files for a phrase or a question that spans directories.

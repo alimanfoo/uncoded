@@ -125,51 +125,50 @@ code block. uncoded does not index setext headings, which are underlined.
 A **root** is a directory or file at the top of a part of a project that uncoded
 indexes. The `source-roots` and `doc-roots` settings list a project's roots.
 
+For both kinds of root, uncoded skips files whose project-relative paths pass
+through a directory whose name ends in `.yaml` or `.pyi`, regardless of case.
+
 Replaces: "root type", for whether a root is a source root or a doc root.
 
 ### Source root
 
 A **source root** is a directory listed in the `source-roots` setting. uncoded
-indexes the symbols in every Python file beneath it, at any depth.
+indexes the symbols in Python files beneath it, at any depth.
 
 ### Doc root
 
 A **doc root** is a directory or a Markdown file listed in the `doc-roots`
-setting. uncoded indexes the headings in that file, or in every Markdown file
-beneath that directory, at any depth. A Markdown file is a file whose name ends
-in `.md`. A single file can be a root because its headings form a tree of their
+setting. uncoded indexes the headings in that file, or in Markdown files beneath
+that directory, at any depth. A Markdown file is a file whose name ends in
+`.md`. A single file can be a root because its headings form a tree of their
 own.
 
-### Namespace map
+### Code map
 
-The **namespace map** is the file `.uncoded/namespace.yaml`. It holds the
-symbols of the Python files under the source roots as one tree: directories and
-files by their path relative to the project directory, each file's symbols
-beneath it, and each class's symbols beneath the class. It lists each file's and
-each class's symbols in the order that the Python file defines them, as a stub
-does, and a name defined more than once where it is first defined. A file with
-no symbols is left out.
+A **code map** is a YAML file that shows the indexed Python files beneath a
+directory. Keys give paths relative to that directory. Visible symbols nest
+under their file or class in source order. A name defined more than once appears
+where it is first defined. A file with no symbols is left out.
+
+A folded file or class counts its symbols. Read a folded directory's map or the
+file's stub for a folded file or class.
+
+The project's code map lives at `.uncoded/code.yaml`. Each directory on the path
+from the project directory to an indexed Python file has a map under
+`.uncoded/code/`, at the directory's project-relative path with `.yaml`
+appended.
 
 ### Docs map
 
 A **docs map** is a YAML file that shows the indexed Markdown files beneath a
-directory. Keys give paths relative to that directory. Each file shows its
-headings nested by level when they fit, and a directory shown with a file count
-is **folded**. Read a folded directory's own map to zoom in. If its map path
-uses an escaped component, the fold gives the path.
+directory. Keys give paths relative to that directory. Visible headings nest by
+level. A folded file or heading counts the headings beneath it. Read a folded
+directory's map or the Markdown file for a folded file or heading.
 
-Maps are at most 24,000 bytes. A map leaves out headings before folding
-directories. If the file listing is still too large, `./` counts files directly
-in the directory. If the folded subdirectories also exceed the budget, `./`
-counts both the files and the subdirectories directly in the directory. The
-header tells the agent to list the directory to find those entries.
-
-The project map lives at `.uncoded/docs.yaml`. Each directory on the path from
-the project directory to an indexed Markdown file has a map under
+The project's docs map lives at `.uncoded/docs.yaml`. Each directory on the path
+from the project directory to an indexed Markdown file has a map under
 `.uncoded/docs/`, at the directory's project-relative path with `.yaml`
-appended. In that path, a component starting with `~`, ending in `.yaml`
-regardless of case, or exceeding 250 UTF-8 bytes is replaced by `~` and the
-lowercase SHA-256 hex digest of the component's UTF-8 bytes.
+appended.
 
 Replaces: "doc map", "heading map", "heading outline".
 
@@ -180,8 +179,8 @@ agents to read, for one Python file that has symbols. It holds the file's
 imports from its module body, each class's bases, each function's and method's
 signature, and each assignment's annotation and, when short, its value. It lists
 the symbols of each module body and class body in the order that the Python file
-defines them. It sits at the Python file's path relative to the project
-directory, under `.uncoded/stubs/`.
+defines them. It sits under `.uncoded/code/` at the Python file's
+project-relative path, with the final `.py` replaced by `.pyi`.
 
 A stub is laid out in the **standard stub style**, the layout that ruff and
 Black write for `.pyi` files.
@@ -191,7 +190,8 @@ and decorators, so a type checker would misread it.
 
 ### Code index
 
-The **code index** is the namespace map and the stubs.
+The **code index** is the project's code map, the directory code maps, and the
+stubs.
 
 Replaces: "symbol index".
 
@@ -326,6 +326,15 @@ sits inside the project directory.
 
 The code index is built from the source roots, and the documentation index from
 the doc roots. Neither depends on the other.
+
+Code and docs maps are at most 24,000 bytes. A map **folds** a key by replacing
+its contents with a count. A folded directory counts its indexed files at every
+depth. A map folds the deepest nesting inside files first, then whole files,
+then directories, one key at a time until it fits. If the file listing is still
+too large, `./` counts files directly in the directory. If the folded
+subdirectories also exceed the budget, `./` counts both the files and the
+subdirectories directly in the directory. The header tells the agent to list the
+directory to find those entries.
 
 Each uncoded skill belongs with one part of the index. `uncoded-code-navigation`
 and `uncoded-consistency-review` belong with the code index, and

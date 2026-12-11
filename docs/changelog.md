@@ -20,6 +20,33 @@ includes it. Each entry links the pull request that made the change.
 
 ## Unreleased
 
+### Breaking
+
+- Both indexes skip files beneath directories whose names end in `.yaml` or
+  `.pyi`, regardless of case. Warnings name the outermost reserved directory and
+  count each skipped path once. Directory docs maps use the project-relative
+  directory path with `.yaml` appended, and directory folds show only file
+  counts. If the resulting filename exceeds the file system's limit, `sync`
+  reports the error with the map path.
+  ([#455](https://github.com/alimanfoo/uncoded/pull/455))
+- Docs maps fold one heading, file or directory at a time until they fit. Each
+  fold shows a count. Read the Markdown file for a folded heading or file and
+  the directory's map for a folded directory.
+  ([#457](https://github.com/alimanfoo/uncoded/pull/457))
+- `sync` removes any file under `.uncoded/code/` that the current code index
+  does not generate. Move files you want to keep out of that directory before
+  running `sync`. ([#459](https://github.com/alimanfoo/uncoded/pull/459))
+- The namespace map is now the code map at `.uncoded/code.yaml`. Stubs move to
+  `.uncoded/code/`.
+  [Remove the old index before syncing](upgrading.md#from-version-7-to-version-8).
+  ([#460](https://github.com/alimanfoo/uncoded/pull/460))
+- Code maps fold classes, files and directories into counts to fit within 24,000
+  bytes. Directory code maps live beside the stubs under `.uncoded/code/`. Code
+  maps use LF line endings on every platform. The code navigation skill explains
+  how to follow folds. ([#461](https://github.com/alimanfoo/uncoded/pull/461))
+- A source file named `.py` now has a stub named `.pyi`, so it can be indexed
+  alongside `.py.py`. ([#454](https://github.com/alimanfoo/uncoded/pull/454))
+
 ## [7.0.0](https://github.com/alimanfoo/uncoded/releases/tag/v7.0.0) — 2026-12-10
 
 Before upgrading, follow

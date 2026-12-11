@@ -12,7 +12,6 @@ from uncoded.extract import (
     _extract_python_file,
     read_python_files,
 )
-from uncoded.read_helpers import SkippedFile
 
 
 def _names(*, symbols):
@@ -125,12 +124,9 @@ class TestReadAndExtract:
         assert "src/mypackage/good.py" in rel_paths
         assert any("bad.py" in p for p in rel_paths) is False
 
-        assert skipped == [
-            SkippedFile(
-                path="src/mypackage/bad.py",
-                reason="SyntaxError at line 1: invalid syntax",
-            )
-        ]
+        assert skipped == {
+            "src/mypackage/bad.py": "SyntaxError at line 1: invalid syntax"
+        }
 
     def test_skips_file_with_unknown_encoding(self, *, tmp_path):
         source_root = tmp_path / "src"
@@ -143,12 +139,7 @@ class TestReadAndExtract:
         )
 
         assert files == []
-        assert skipped == [
-            SkippedFile(
-                path="src/bad's.py",
-                reason="SyntaxError: unknown encoding: unknown",
-            )
-        ]
+        assert skipped == {"src/bad's.py": "SyntaxError: unknown encoding: unknown"}
 
     def test_skips_unreadable_file_with_reason(self, *, tmp_path):
         # A directory whose name ends in .py cannot be read as a file. The
@@ -158,9 +149,9 @@ class TestReadAndExtract:
             source_roots=[tmp_path / "src"], project_directory=tmp_path
         )
         assert files == []
-        assert [s.path for s in skipped] == ["src/pkg/notes.py"]
-        assert skipped[0].reason
-        assert str(tmp_path) not in skipped[0].reason
+        assert list(skipped) == ["src/pkg/notes.py"]
+        assert skipped["src/pkg/notes.py"]
+        assert str(tmp_path) not in skipped["src/pkg/notes.py"]
 
     def test_skips_undecodable_file(self, *, tmp_path):
         # A file that cannot be decoded under its declared encoding (UTF-8
@@ -174,7 +165,7 @@ class TestReadAndExtract:
             source_roots=[src], project_directory=tmp_path
         )
         assert [f.rel_path for f in files] == ["src/mypkg/good.py"]
-        assert [s.path for s in skipped] == ["src/mypkg/binary.py"]
+        assert list(skipped) == ["src/mypkg/binary.py"]
 
     def test_reads_latin1_declared_file(self, *, tmp_path):
         # A file that declares latin-1 encoding must be read and indexed,
@@ -189,7 +180,7 @@ class TestReadAndExtract:
             source_roots=[src], project_directory=tmp_path
         )
         assert [f.rel_path for f in files] == ["src/mypkg/latin1.py"]
-        assert skipped == []
+        assert not skipped
 
 
 class TestReadPythonFilesKeepsFilesWithSymbols:

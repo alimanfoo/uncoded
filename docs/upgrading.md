@@ -13,6 +13,20 @@ To upgrade a project to a new release of uncoded:
 5. Run `uv run uncoded sync`, and commit `uv.lock` and every installed skill
    file that the command writes, rewrites or removes.
 
+## From version 7 to version 8
+
+Version 8 writes the project's code map at `.uncoded/code.yaml`, with directory
+code maps and stubs under `.uncoded/code/`. Move any files you want to keep out
+of `.uncoded/`, then delete that directory before the first
+`uv run uncoded sync`. Update any custom agent instructions or scripts that
+refer to `.uncoded/namespace.yaml` or `.uncoded/stubs/` or assume the project's
+code map always lists every symbol.
+
+For custom docs map consumers, derive directory map paths by appending `.yaml`
+to the project-relative directory under `.uncoded/docs/`. Folds now give counts.
+If you want to keep indexing files beneath a directory whose name ends in
+`.yaml` or `.pyi`, regardless of case, rename the directory before syncing.
+
 ## From version 6 to version 7
 
 Version 7 still writes the project's docs map at `.uncoded/docs.yaml`. Large

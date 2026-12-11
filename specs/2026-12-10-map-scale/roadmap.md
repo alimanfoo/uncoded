@@ -24,11 +24,11 @@ parsed" gains a skipped directory, and the changelog gets a Breaking entry. See
 the design's Components and "What changes, and what's removed" for the details.
 
 **Done when.** The suite passes, with the escaping tests in
-`tests/test_docs_map.py` removed,
-`test_uses_distinct_paths_for_maps_and_hashed_directories` in
-`tests/test_cli.py` expecting the warning, and new tests for a nested reserved
-directory, a mixed-case name and a directory that both readers would report.
-`uncoded sync` on this repo changes only the doc navigation skill files.
+`tests/test_docs_map.py` removed, `test_skips_reserved_ancestor_of_a_doc_root`
+in `tests/test_cli.py` expecting the warning, and coverage for a nested reserved
+directory, a mixed-case name and a directory that both readers would report. Of
+the generated files tracked in this repo, `uncoded sync` changes only the doc
+navigation skill files.
 
 **Leaves for later.** The fold rule, the binary search, the stub writer, the
 rename and the code map's layout.
@@ -41,10 +41,10 @@ rename and the code map's layout.
 without line wrapping, the fold rule with its running total, the `./` counts,
 and building the project's map and every directory map with plain `D.yaml`
 paths. `docs_map.py` keeps reading files and extracting headings and calls
-`map_tree` with the docs header and the noun `headings`. `_Directory`, the
-rungs, `_without_headings` and the binary search go, and so does the cliff. Each
-kind of map has one fixed header, which includes the `./` line. The namespace
-map keeps rendering one complete map, through `map_tree`'s renderer. The
+`map_tree` with the docs header and the noun `heading`. `_Directory`, the rungs,
+`_without_headings` and the binary search go, and so does the cliff. Each kind
+of map has one fixed header, which includes the `./` line. The namespace map
+keeps rendering one complete map, through `map_tree`'s renderer. The
 import-linter contract follows the module rename. The docs map's entry in
 `docs/concepts.md`, the story "The agent answers a question about the
 documentation", the doc skill's zoom step, `docs/architecture.md` and the
@@ -75,10 +75,13 @@ closes #444. `sync` now removes any stray file under `.uncoded/stubs/`, not only
 the stray-file removal.
 
 **Done when.** The suite passes, with `TestSyncStubs*` in `tests/test_stubs.py`
-rewritten around rendering and the CLI, `test_stray_non_pyi_file_not_removed`
-reversed, the `tests/test_cli.py` tests that pin the order of printed lines
-updated, and the one that expects `cannot write .uncoded/stubs/...` expecting a
-scan error. The stubs on this repo are byte for byte the same.
+replaced by rendering and CLI coverage, including detection and removal of a
+stray non-`.pyi` file. The CLI tests expect orphan removals before stub writes
+and a scan error when a file occupies `.uncoded/stubs/`. The shared writer
+refuses directory junctions before it can descend into them, including when one
+occupies the output directory. Stubs keep platform line endings, and directory
+docs maps keep LF. The repository's complete stub trees match byte for byte when
+the writers from before and after this stage index the same source snapshot.
 
 **Leaves for later.** The stubs' path and the rename.
 
@@ -108,18 +111,20 @@ The code skill still says to read `code.yaml` in full.
 
 ## 5. Code directory maps and zooming
 
-**Delivers.** `code_map.py` passes its tree to `map_tree`'s builder with the
-code header and the noun `symbols`. `cli._sync_code_index` writes `code.yaml`
+**Delivers.** `code_map.py` passes its file entries to `map_tree`'s builder with
+the code header and the noun `symbol`. `cli._sync_code_index` writes `code.yaml`
 with LF line endings and passes the directory maps and the stubs, merged, to
-`sync_directory` on `.uncoded/code/`. The code skill gains the zoom step, "a
-missing map or stub means sync", and the dispatch rule's exception for a name
-the agent can't place. The consistency review's orientation becomes "follow the
-folds". The stories ("Why uncoded exists", "The agent starts a session", "The
-agent answers a question about the code", the story that looks a rejected name
-up, "The agent runs the consistency review", and the asymmetry sentence), the
-code map and code index entries in `docs/concepts.md`, `AGENTS.md`'s Approach,
-`docs/agent-workflow.md`, the README, `docs/index.md`, `docs/getting-started.md`
-and the changelog follow. See the design's "The agent's workflow".
+`sync_directory` on `.uncoded/code/`. The writer takes the newline policy with
+each file, so directory maps use LF and stubs keep platform line endings in one
+cleanup pass. The code skill gains the zoom step, "a missing map or stub means
+sync", and the dispatch rule's exception for a name the agent can't place. The
+consistency review's orientation becomes "follow the folds". The stories ("Why
+uncoded exists", "The agent starts a session", "The agent answers a question
+about the code", the story that looks a rejected name up, "The agent runs the
+consistency review", and the asymmetry sentence), the code map and code index
+entries in `docs/concepts.md`, `AGENTS.md`'s Approach, `docs/agent-workflow.md`,
+the README, `docs/index.md`, `docs/getting-started.md` and the changelog follow.
+See the design's "The agent's workflow".
 
 **Done when.** The suite passes, with tests for a class folding to `N symbols`,
 a file folding whole, and a large generated project whose maps all fit and whose

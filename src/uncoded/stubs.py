@@ -13,7 +13,6 @@ from uncoded.extract import (
     TypeAliasSymbol,
 )
 from uncoded.markers import GENERATED_MARKER
-from uncoded.sync import remove_file, sync_file
 
 # Width cap for inlining the right-hand side of an assignment. If the source of
 # the right-hand side exceeds this, it is elided to "..." so stubs stay compact
@@ -146,62 +145,11 @@ def _render_stub(*, python_file: PythonFile) -> str:
     return "\n".join(_join_blocks(blocks=blocks)) + "\n"
 
 
-def _remove_orphan_stubs(
-    *,
-    expected: set[Path],
-    stubs_dir: Path,
-    project_directory: Path,
-    check: bool,
-) -> int:
-    changes = 0
-    # The walk finishes before the first removal, because remove_file also
-    # removes the directories that it leaves empty.
-    for existing in sorted(stubs_dir.rglob("*.pyi")):
-        if existing.resolve() in expected:
-            continue
-        display = existing.relative_to(project_directory)
-        changes += remove_file(
-            path=display, project_directory=project_directory, check=check
+def render_stubs(*, python_files: list[PythonFile]) -> dict[Path, str]:
+    """Return stub contents keyed by path relative to the stubs directory."""
+    return {
+        Path(python_file.rel_path[: -len(".py")] + ".pyi"): _render_stub(
+            python_file=python_file
         )
-    return changes
-
-
-def sync_stubs(
-    *,
-    python_files: list[PythonFile],
-    output_dir: Path,
-    project_directory: Path,
-    check: bool,
-) -> int:
-    """Write the stub of each of ``python_files``, and remove every other stub.
-
-    Every ``.pyi`` file under ``output_dir`` that ``python_files`` does not
-    generate is removed, so ``python_files`` holds every file that keeps a stub.
-
-    Each stub is written to ``project_directory / output_dir / <rel_path>``, with
-    the ``.pyi`` suffix, where ``rel_path`` is the Python file's path relative to
-    ``project_directory``.
-
-    When ``check=True``, the on-disk tree is not mutated; instead,
-    prospective writes and removals are reported and counted. Returns
-    the number of changes (or prospective changes).
-    """
-    project_directory = project_directory.resolve()
-    changes = 0
-    expected: set[Path] = set()
-    for python_file in python_files:
-        stub_path = output_dir / Path(python_file.rel_path).with_suffix(".pyi")
-        changes += sync_file(
-            path=stub_path,
-            content=_render_stub(python_file=python_file),
-            project_directory=project_directory,
-            check=check,
-        )
-        expected.add((project_directory / stub_path).resolve())
-    changes += _remove_orphan_stubs(
-        expected=expected,
-        stubs_dir=project_directory / output_dir,
-        project_directory=project_directory,
-        check=check,
-    )
-    return changes
+        for python_file in python_files
+    }

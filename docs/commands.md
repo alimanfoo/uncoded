@@ -114,10 +114,11 @@ Builds or refreshes the index and the skills. Output lists files created,
 updated, or removed. Running it from a subdirectory writes the same files, in
 the project directory.
 
-Files that cannot be parsed or decoded are skipped with a warning, and the
-output ends with a line that says how many files were skipped. A skipped file
-does not change the exit status. Invalid configuration or roots, or a generated
-file that cannot be read, written or removed, cause exit status `1`.
+uncoded warns about files it cannot read or parse and directories skipped
+because their names end in `.yaml` or `.pyi`, regardless of case. The warnings
+end with a count of skipped paths. Skips do not change the exit status. Invalid
+configuration or roots, or a generated file that cannot be read, written or
+removed, cause exit status `1`.
 
 ## `check`
 
@@ -138,10 +139,10 @@ uv run uncoded check
 
 Runs the same pipeline as `sync` without changing files.
 
-| Status | Meaning                                                                                                         |
-| ------ | --------------------------------------------------------------------------------------------------------------- |
-| `0`    | All generated files are current.                                                                                |
-| `1`    | A file would be created, updated, or removed, the configuration is invalid, or a generated file cannot be read. |
+| Status | Meaning                                                                 |
+| ------ | ----------------------------------------------------------------------- |
+| `0`    | All generated files are current.                                        |
+| `1`    | A generated file would change, or uncoded could not complete the check. |
 
 The index is never committed, so in a fresh checkout `check` always reports it
 as stale. It is not a check for CI. See
@@ -179,8 +180,8 @@ class body. Deeper paths and empty segments are unsupported.
 
 The `--in` path is relative to the current directory, not the configuration
 file. It must be inside the project directory, once symbolic links are resolved.
-Run `body` from the project directory, so that the namespace map's paths can be
-passed to `--in` unchanged.
+Run `body` from the project directory to pass the project-relative file path to
+`--in`.
 
 ## `refs`
 

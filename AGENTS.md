@@ -13,26 +13,25 @@ understanding of the code.
 ## Approach
 
 A static, pre-computed index gives agents a top-down view of a codebase. The
-agent loads the index at the start of a task. It sees the full vocabulary of the
-code and navigates directly to what it needs, without guessing or grepping.
+agent loads the project maps at the start of a task. It sees the structure and
+vocabulary of the code and follows relevant folds to learn more.
 
 The index files, generated from the roots:
 
-1. **Namespace map** (`.uncoded/namespace.yaml`). A hierarchical YAML file
-   listing all symbols, beneath the directories and files that hold them:
-   classes (with their methods, properties and assignments), functions, `type`
-   statements and assignments. It covers both source and tests. The agent loads
-   it into context before any task begins. The map gives the agent a world view.
+1. **Code maps** (`.uncoded/code.yaml` and `.uncoded/code/`). The project's map
+   shows directories, files and their symbols under the source roots, within a
+   size budget. Agents follow a folded directory to its map and a folded file or
+   class to the file's stub.
 
-2. **Stub files** (`.uncoded/stubs/`). One `.pyi` for each Python file that has
+2. **Stub files** (`.uncoded/code/`). One `.pyi` for each Python file that has
    symbols. It includes imports, signatures (parameter names, types, return
    types), and the assignments in module and class bodies.
 
 3. **Docs maps** (`.uncoded/docs.yaml` and `.uncoded/docs/`). The project's map
    shows Markdown files and their `#`-prefixed headings under the doc roots,
-   within a size budget. When a directory is folded into a file count, agents
-   read its own map to zoom in. Agents read and search Markdown files directly.
-   uncoded generates the maps when `doc-roots` names a root.
+   within a size budget. Agents follow a folded directory to its map and a
+   folded file or heading to the Markdown file. uncoded generates the maps when
+   `doc-roots` names a root.
 
 Alongside the index, uncoded ships `uncoded body` to read a symbol's definition
 and `uncoded refs` to find all references.

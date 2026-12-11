@@ -8,6 +8,7 @@ from typing import cast
 
 from uncoded import __version__
 from uncoded.body import resolve_definition
+from uncoded.code_map import build_code_maps
 from uncoded.config import (
     Config,
     ConfigError,
@@ -21,61 +22,68 @@ from uncoded.config import (
 from uncoded.docs_map import DOCS_MAP_DIRECTORY, build_docs_index
 from uncoded.extract import read_python_files
 from uncoded.markers import GENERATED_MARKER
-from uncoded.namespace_map import build_namespace_map, render_namespace_map
-from uncoded.read_helpers import SkippedFile, failure_reason
+from uncoded.read_helpers import failure_reason
 from uncoded.refs import TyError, find_refs
 from uncoded.resolver import NamePath, SymbolNotFoundError, UnsupportedNamePathError
 from uncoded.skill import SKILL_DIRECTORIES, agent_instructions, sync_skills
-from uncoded.stubs import sync_stubs
-from uncoded.sync import FileSyncError, sync_directory, sync_file, sync_generated_file
+from uncoded.stubs import render_stubs
+from uncoded.sync import (
+    FileContent,
+    FileSyncError,
+    sync_directory,
+    sync_file,
+    sync_generated_file,
+)
 
 
-def _warn_skipped(*, skipped: list[SkippedFile]) -> None:
-    """Warn on standard error about each file that could not be indexed.
+def _warn_skipped(*, skipped: dict[str, str]) -> None:
+    """Warn on standard error about each path skipped during indexing.
 
-    Ends with a line that counts the skipped files, so that a skip is seen
+    Ends with a line that counts the skipped paths, so that a skip is seen
     even when the warnings above it scroll by. Standard output is flushed
     first, so that the warnings follow the lines that name the files
     written, even when both streams go to one pipe, as in a pre-commit hook.
     """
     sys.stdout.flush()
-    for skipped_file in skipped:
+    for path, reason in skipped.items():
         print(
-            f"warning: skipping {skipped_file.path}: {skipped_file.reason}",
+            f"warning: skipping {path}: {reason}",
             file=sys.stderr,
         )
     if skipped:
-        print(f"warning: skipped {len(skipped)} file(s)", file=sys.stderr)
+        print(f"warning: skipped {len(skipped)} path(s)", file=sys.stderr)
 
 
 def _sync_code_index(
     *, source_roots: list[Path], project_directory: Path, check: bool
-) -> tuple[int, list[SkippedFile]]:
-    """Build or remove the code index: the namespace map and the stubs.
+) -> tuple[int, dict[str, str]]:
+    """Build or remove the code maps and stubs.
 
-    Reads the Python files under the resolved ``source_roots``, writes the
-    namespace map, or removes it when there are no source roots, and writes
-    their stubs, removing every other stub. Returns the change count and the
-    files that could not be read or parsed.
+    Returns the change count and the paths skipped during indexing.
     """
     python_files, skipped = read_python_files(
         source_roots=source_roots, project_directory=project_directory
     )
-    namespace_path = Path(".uncoded/namespace.yaml")
-    namespace_content = (
-        render_namespace_map(mapping=build_namespace_map(python_files=python_files))
-        if source_roots
-        else None
+    project_map, directory_maps = (
+        build_code_maps(python_files=python_files) if source_roots else (None, {})
     )
     changes = sync_generated_file(
-        path=namespace_path,
-        content=namespace_content,
+        path=Path(".uncoded/code.yaml"),
+        content=project_map,
         project_directory=project_directory,
         check=check,
+        newline="\n",
     )
-    changes += sync_stubs(
-        python_files=python_files,
-        output_dir=Path(".uncoded/stubs"),
+    changes += sync_directory(
+        path=Path(".uncoded/code"),
+        files={
+            name: FileContent(text=text, newline="\n")
+            for name, text in directory_maps.items()
+        }
+        | {
+            name: FileContent(text=text, newline=None)
+            for name, text in render_stubs(python_files=python_files).items()
+        },
         project_directory=project_directory,
         check=check,
     )
@@ -84,8 +92,8 @@ def _sync_code_index(
 
 def _sync_documentation_index(
     *, doc_roots: list[Path], project_directory: Path, check: bool
-) -> tuple[int, list[SkippedFile]]:
-    """Sync the docs maps and return the change count and skipped files."""
+) -> tuple[int, dict[str, str]]:
+    """Sync the docs maps and return the change count and skipped paths."""
     project_map, directory_maps, skipped = build_docs_index(
         doc_roots=doc_roots, project_directory=project_directory
     )
@@ -98,7 +106,10 @@ def _sync_documentation_index(
     )
     changes += sync_directory(
         path=DOCS_MAP_DIRECTORY,
-        files=directory_maps,
+        files={
+            name: FileContent(text=text, newline="\n")
+            for name, text in directory_maps.items()
+        },
         project_directory=project_directory,
         check=check,
     )
@@ -112,16 +123,15 @@ def _sync(*, config: Config, check: bool = False) -> int:
     ``config.project_directory``, so running from a subdirectory of the project
     writes the same files as running from the project directory.
 
-    The source roots drive the code index (namespace.yaml, stubs), and the doc
+    The source roots drive the code index (code maps and stubs), and the doc
     roots drive the documentation index (docs maps). Each part is independent:
     with no source roots, the code index's files are removed, and with no doc
     roots, the documentation index's files are removed. Every root is checked
     before anything is written. Before writing any file of the index, sync writes
     .uncoded/.gitignore so the index stays local by default. Raises ConfigError
     when the configuration names no roots or a root cannot be used, and
-    FileSyncError when a generated file cannot be read, written or removed. A
-    file under a root that cannot be read or parsed is left out of the index
-    and reported.
+    FileSyncError when a generated file cannot be read, written or removed.
+    Skipped paths are reported once across both indexes.
 
     When ``check=True``, the on-disk tree is not mutated; the function
     reports each prospective write or removal, returns 1 if anything
@@ -163,7 +173,7 @@ def _sync(*, config: Config, check: bool = False) -> int:
         doc_roots=doc_roots, project_directory=project_directory, check=check
     )
     changes += doc_changes
-    _warn_skipped(skipped=code_skipped + doc_skipped)
+    _warn_skipped(skipped=code_skipped | doc_skipped)
 
     if check:
         if changes:

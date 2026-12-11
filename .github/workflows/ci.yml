@@ -33,7 +33,7 @@ jobs:
       # each signature, so the check preserves quotes and stops ruff from
       # wrapping long lines.
       - run: uv run uncoded sync
-      - run: uv run ruff format --check --no-respect-gitignore --line-length 320 --config 'format.quote-style="preserve"' .uncoded/stubs
+      - run: uv run ruff format --check --no-respect-gitignore --line-length 320 --config 'format.quote-style="preserve"' .uncoded/code
 
   # The test job runs every supported Python because the standard library
   # behaves differently between versions. Pull requests omit the two middle
