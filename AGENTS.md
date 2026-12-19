@@ -146,7 +146,7 @@ carries no coverage pragmas.
 
 These documents hold uncoded to account.
 
-- [docs/concepts.md](docs/concepts.md) says what the words mean. Use its words
+- [docs/semantics.md](docs/semantics.md) says what the words mean. Use its words
   and no others.
 - [docs/stories.md](docs/stories.md) says what users do with uncoded and what
   they see, including what happens when things go wrong. Behaviour that

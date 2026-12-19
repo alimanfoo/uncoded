@@ -7,8 +7,8 @@ and the standard sets the bar for each entry's cause.
 
 Conditionals that apply a general rule are not listed. Examples are the choice
 of ATX headings in `docs_map.py`, the parameter syntax in `extract.py`, and the
-rules that the [concepts page](concepts.md) and the [stories](stories.md) state,
-such as a doc root that is a Markdown file.
+rules that the [semantics page](semantics.md) and the [stories](stories.md)
+state, such as a doc root that is a Markdown file.
 
 ## Python files
 

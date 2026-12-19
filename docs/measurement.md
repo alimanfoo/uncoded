@@ -403,13 +403,13 @@ with the development dependencies installed.
   with the test class and parameters stripped.
 - **Vocabulary** comes from the consistency review, run by an agent following
   the `uncoded-consistency-review` skill over `src`, `tests`, `README.md`,
-  `AGENTS.md`, `docs` and the skill sources, with the concepts page as the
+  `AGENTS.md`, `docs` and the skill sources, with the semantics page as the
   authority, and the specifications and generated files left out. The review
   counts one disagreement for each pair of conflicting claims, however many
   places repeat a claim. Replaced words come from a case-insensitive search of
-  the files that Git tracks in the same places, apart from the concepts page,
-  for each word after "Replaces:" on the concepts page, in prose and in
-  identifiers such as `project_root`, with a phrase allowed to break across
+  the files that Git tracks in the same places, apart from the semantics page,
+  for each word that "Replaced words" on the semantics page lists, in prose and
+  in identifiers such as `project_root`, with a phrase allowed to break across
   lines. A use of "body" or "source" is counted only when it means a whole
   definition or a skill source, which review decides, and the command name
   `uncoded body` is not counted.
@@ -422,9 +422,9 @@ with the development dependencies installed.
   when its body has a "Definition of done" heading and every question's title in
   bold. A commit outside a pull request is one that
   `git log --first-parent --no-merges v3.0.0..origin/main` lists.
-- **Terms on the concepts page** are its `###` headings under "Terms".
+- **Terms on the semantics page** are its `###` headings under "Terms".
 - **Docs by purpose** comes from the `nav` in `mkdocs.yml`, and from
-  `grep -nE "\]\((concepts|stories|architecture|standard|measurement|testing|special-cases|releasing)\.md" README.md docs/*.md`,
+  `grep -nE "\]\((semantics|stories|architecture|standard|measurement|testing|special-cases|releasing)\.md" README.md docs/*.md`,
   which must find nothing in the pages outside "Development".
 - **Versioned contract** comes from looking for a compatibility statement and a
   changelog under `docs`.

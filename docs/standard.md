@@ -1,7 +1,7 @@
 # Engineering standard
 
 This page says what uncoded holds itself to. It is one of the four enduring
-documents, beside [the concepts page](concepts.md), which fixes the words,
+documents, beside [the semantics page](semantics.md), which fixes the words,
 [the stories](stories.md), which fix what users do and see, and
 [the architecture](architecture.md), which fixes where each thing lives in the
 code. This page says how good the result has to be, and how we tell.
@@ -139,7 +139,7 @@ Each thing is done one way.
 - Bar: zero. A fact derived in one module is not derived again in another, and
   the same concept has one representation.
 - Check: review, guided by
-  [the consistency review](concepts.md#consistency-review).
+  [the consistency review](semantics.md#consistency-review).
 
 #### No suppressions
 
@@ -158,11 +158,11 @@ Nothing is suppressed.
 
 #### One vocabulary
 
-Each concept has one word, the one the concepts page gives it.
+Each concept has one word, the one the semantics page gives it.
 
 - Measure: disagreements that the consistency review reports between two claims
   about one concept, in code, output, documents, skills and the issue tracker,
-  and uses of a word that the concepts page replaces.
+  and uses of a word that the semantics page replaces.
 - Bar: zero.
 - Check: the consistency review, which uncoded ships as the
   `uncoded-consistency-review` skill, run before each major or minor release and
@@ -172,7 +172,7 @@ Each concept has one word, the one the concepts page gives it.
 
 The enduring documents are true.
 
-- Measure: statements in the concepts page, the stories, the architecture and
+- Measure: statements in the semantics page, the stories, the architecture and
   this standard that the code contradicts.
 - Bar: zero. A pull request that moves the code past one of them corrects it in
   the same change and says so.
@@ -255,7 +255,7 @@ The suite is fast and speaks the user's language.
 
 - Measure: the wall-clock time of the default test run, and the test names.
 - Bar: under 60 seconds on a laptop, at 100% branch coverage. Every test is
-  named for what it checks, in the concepts page's words, not for the function
+  named for what it checks, in the semantics page's words, not for the function
   it calls.
 - Check: pytest reports the time, and review reads the names.
 
@@ -263,8 +263,9 @@ The suite is fast and speaks the user's language.
 
 The tracker is accurate.
 
-- Measure: open issues that name a concept by a word the concepts page replaces,
-  that ask for work already done, or that ask for what a story rules out.
+- Measure: open issues that name a concept by a word the semantics page
+  replaces, that ask for work already done, or that ask for what a story rules
+  out.
 - Bar: zero.
 - Check: the triage that [the release checklist](releasing.md) runs before each
   major or minor release.
@@ -325,12 +326,12 @@ Invariants are held by construction.
 
 Concept economy.
 
-- Measure: the change to the concepts page in each pull request, against the
+- Measure: the change to the semantics page in each pull request, against the
   case its spec makes.
 - Bar: a feature adds a concept only when its spec shows that the existing
   concepts cannot compose to it. Removing a concept needs no case.
 - Check: review, through the definition of done's
-  [Concepts' words](#definition-of-done) question. A spec arrives in a pull
+  [Defined words](#definition-of-done) question. A spec arrives in a pull
   request like any other change.
 
 #### Symmetry
@@ -343,7 +344,7 @@ Parallel concepts have parallel operations.
   navigation skills.
 - Bar: each pair has parallel operations with parallel names, and shares code
   where its two halves do the same thing. An asymmetry stands only where the
-  concepts page or the stories name the difference.
+  semantics page or the stories name the difference.
 - Check: review, reading the code map, which `uncoded sync` writes.
 
 ## Definition of done
@@ -356,8 +357,8 @@ questions.
    suppressed or bypassed.
 3. **Small and used.** What it adds meets cohesive modules and focused
    functions, and nothing it exports lacks a caller.
-4. **Concepts' words.** Every word it introduces is on the concepts page, or the
-   concepts page grew in the same change.
+4. **Defined words.** Every word it introduces is on the semantics page, or the
+   semantics page grew in the same change.
 5. **Documents still true.** Any enduring document it makes false, it corrects.
 6. **Replaced things removed.** It removes what it replaces.
 7. **Conditionals are rules.** Every conditional it adds applies a rule, or is

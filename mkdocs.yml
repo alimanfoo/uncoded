@@ -69,7 +69,7 @@ nav:
       - Upgrading: upgrading.md
       - Changelog: changelog.md
   - Development:
-      - Concepts: concepts.md
+      - Semantics: semantics.md
       - Stories: stories.md
       - Architecture: architecture.md
       - Standard: standard.md
