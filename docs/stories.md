@@ -1,9 +1,9 @@
 # Stories
 
 This page says what the users of uncoded, the developer and the agent, do with
-it, why, and what they see. [The concepts page](concepts.md) says what the words
-mean, and [the architecture](architecture.md) says where each thing lives in the
-code. This page is an enduring part of the project.
+it, why, and what they see. [The semantics page](semantics.md) says what the
+words mean, and [the architecture](architecture.md) says where each thing lives
+in the code. This page is an enduring part of the project.
 
 ## Why uncoded exists
 
@@ -50,7 +50,7 @@ prints, or writes into a generated file, uses `/` to separate directories, on
 every system.
 
 Each story describes what happens from the user's point of view, in the order it
-happens, using the concepts page's words. It says what the user does and sees,
+happens, using the semantics page's words. It says what the user does and sees,
 not how uncoded works inside. The stories come in three groups:
 
 - **Happy paths**, for the developer and then the agent. Each ends with what the
@@ -301,7 +301,7 @@ absolute otherwise, so it is relative throughout when the agent runs the command
 from the project directory. It exits with status `0`.
 
 The agent updates every reference that the change affects. It deletes a symbol
-only when the symbol is unused, as the concepts page defines it.
+only when the symbol is unused, as the semantics page defines it.
 
 The value to the agent is recall. It misses no use, no import and no other place
 that the change would break.
