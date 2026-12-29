@@ -27,14 +27,14 @@ classifiers = [
 dev = [
     "cogapp==3.6.1",
     "complexipy==9.0.0",
-    "import-linter==2.17",
+    "import-linter==2.18",
     "mkdocs==1.6.1",
-    "mkdocs-material==9.8.2",
+    "mkdocs-material==9.8.3",
     "pre-commit>=4.7.0",
     "pytest>=9.1.1",
     "pytest-cov>=6.0",
     "pytest-timeout>=2.4",
-    "ruff==0.17.6",
+    "ruff==0.17.8",
     "ty>=0.0.93",
 ]
 
